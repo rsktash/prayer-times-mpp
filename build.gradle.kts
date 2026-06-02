@@ -9,7 +9,7 @@ plugins {
   id("com.vanniktech.maven.publish") version "0.34.0"
 }
 
-group = "uz.rsteam.rsktash"
+group = "io.github.rsktash"
 version = "0.1.0"
 
 kotlin {
@@ -68,7 +68,7 @@ mavenPublishing {
   publishToMavenCentral(automaticRelease = true)
   signAllPublications()
 
-  coordinates("uz.rsteam.rsktash", "prayer-times", "0.1.0")
+  coordinates("io.github.rsktash", "prayer-times", "0.1.0")
 
   pom {
     name.set("prayer-times")
