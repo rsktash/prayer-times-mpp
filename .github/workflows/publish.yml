@@ -1,0 +1,47 @@
+name: Publish
+
+# Publishes both artifacts to GitHub Packages on a version tag:
+#   - Maven   : uz.rsteam.rsktash:prayer-times (+ android/jvm/js/ios variants)
+#   - npm     : @rsktash/prayer-times (Kotlin/JS library)
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    runs-on: macos-14 # macOS runner so the iOS (Kotlin/Native) targets can build
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@rsktash"
+
+      - name: Publish Maven artifacts to GitHub Packages
+        env:
+          GPR_USER: ${{ github.actor }}
+          GPR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository --no-daemon
+
+      - name: Build Kotlin/JS library
+        run: ./gradlew jsBrowserProductionLibraryDistribution --no-daemon
+
+      - name: Scope npm package name + publish to GitHub Packages
+        working-directory: build/dist/js/productionLibrary
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Kotlin emits "name": "prayer-times"; scope it for GitHub Packages.
+          node -e "const p=require('./package.json'); p.name='@rsktash/prayer-times'; require('fs').writeFileSync('./package.json', JSON.stringify(p, null, 2));"
+          npm publish

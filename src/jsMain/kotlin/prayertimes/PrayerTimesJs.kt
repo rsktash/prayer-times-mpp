@@ -1,0 +1,215 @@
+@file:OptIn(ExperimentalJsExport::class)
+
+package prayertimes
+
+import kotlinx.datetime.FixedOffsetTimeZone
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.toInstant
+import prayertimes.model.HighLatitudeMethod
+import prayertimes.hijri.UmmAlQura
+import prayertimes.prayertimes.CalcMethod
+import prayertimes.prayertimes.MethodParams
+import prayertimes.prayertimes.PrayerTimeCalculator
+import prayertimes.celestial.moonPosition as moonPositionCore
+import prayertimes.celestial.qiblaBearing as qiblaBearingCore
+import prayertimes.celestial.sunPosition as sunPositionCore
+import prayertimes.celestial.usableBodies as usableBodiesCore
+import kotlin.js.ExperimentalJsExport
+import kotlin.js.JsExport
+
+/**
+ * TypeScript-facing facade for the prayer-times math. Kotlin/JS only exports `@JsExport`
+ * declarations, and the native API takes `kotlinx-datetime` types that don't cross the JS
+ * boundary cleanly — so this facade speaks pure primitives. Maven consumers keep using the
+ * native API directly.
+ */
+
+/** Prayer times as hours-of-day (0.0..24.0) in the requested UTC offset. */
+@JsExport
+class PrayerTimesJs(
+  val fajr: Double,
+  val sunrise: Double,
+  val dhuhr: Double,
+  val asr: Double,
+  val maghrib: Double,
+  val isha: Double,
+  val tahajjud: Double,
+)
+
+/**
+ * Calculation parameters — a primitive mirror of the native `MethodParams`, so methods can
+ * be built dynamically from TS (e.g. loaded per-region from a DB). For each prayer,
+ * `isAngle = true` means the value is a twilight angle in degrees; `false` means a fixed
+ * offset in minutes from the reference time.
+ */
+@JsExport
+class MethodParamsJs(
+  val fajrIsAngle: Boolean,
+  val fajrValue: Double,
+  val asrIsAngle: Boolean,
+  val asrValue: Int,
+  val maghribIsAngle: Boolean,
+  val maghribValue: Double,
+  val ishaIsAngle: Boolean,
+  val ishaValue: Double,
+)
+
+/**
+ * Full calculation config — a primitive mirror of the native `PrayerTimeConfig`. Construct
+ * with the required geo/time fields, then set only the optional properties you need.
+ *
+ * @param timeZoneOffsetSeconds offset east of UTC, in seconds (e.g. GMT+5 = 18000).
+ */
+@JsExport
+class PrayerTimeConfigJs(
+  var latitude: Double,
+  var longitude: Double,
+  var timeZoneOffsetSeconds: Int,
+) {
+  /** Calculation method — from [methodParamsPreset] or built directly. Defaults to "default". */
+  var methodParams: MethodParamsJs = MethodParams.Default.toJs()
+
+  /** Asr juristic method: 1 = Shafi'i (standard), 2 = Hanafi. */
+  var asrJuristic: Int = 2
+
+  /**
+   * High-latitude twilight adjustment, one of (case-insensitive): "none", "nearestLatitude",
+   * "meccaTime", "midnight", "oneThird", "oneSeventh", "angleBased". Unknown -> "none".
+   */
+  var highLatitudeMethod: String = "none"
+
+  /** ISO country code; used only for the high-latitude fallback. */
+  var countryCode: String? = null
+
+  // Per-prayer fine adjustments, in minutes.
+  var fajrMinutes: Double = 0.0
+  var sunriseMinutes: Double = 0.0
+  var dhuhrMinutes: Double = 0.0
+  var asrMinutes: Double = 0.0
+  var maghribMinutes: Double = 0.0
+  var ishaMinutes: Double = 0.0
+}
+
+private fun calcMethod(isAngle: Boolean): CalcMethod =
+  if (isAngle) CalcMethod.Angle else CalcMethod.Minutes
+
+private fun MethodParamsJs.toCommon(): MethodParams = MethodParams(
+  fajrMethod = calcMethod(fajrIsAngle), fajrValue = fajrValue,
+  asrMethod = calcMethod(asrIsAngle), asrValue = asrValue,
+  maghribMethod = calcMethod(maghribIsAngle), maghribValue = maghribValue,
+  ishaMethod = calcMethod(ishaIsAngle), ishaValue = ishaValue,
+)
+
+private fun MethodParams.toJs(): MethodParamsJs = MethodParamsJs(
+  fajrIsAngle = fajrMethod == CalcMethod.Angle, fajrValue = fajrValue,
+  asrIsAngle = asrMethod == CalcMethod.Angle, asrValue = asrValue,
+  maghribIsAngle = maghribMethod == CalcMethod.Angle, maghribValue = maghribValue,
+  ishaIsAngle = ishaMethod == CalcMethod.Angle, ishaValue = ishaValue,
+)
+
+private fun highLatitude(name: String): HighLatitudeMethod = when (name.lowercase()) {
+  "nearestlatitude" -> HighLatitudeMethod.NearestLatitude
+  "meccatime" -> HighLatitudeMethod.MeccaTime
+  "midnight" -> HighLatitudeMethod.Midnight
+  "onethird" -> HighLatitudeMethod.OneThird
+  "oneseventh" -> HighLatitudeMethod.OneSeventh
+  "anglebased" -> HighLatitudeMethod.AngleBased
+  else -> HighLatitudeMethod.None
+}
+
+/**
+ * Built-in calculation-method presets as a starting point. `name` is one of
+ * "default", "isna", "umd" (case-insensitive); unknown -> "default". Use the returned
+ * object as-is or tweak it for a custom method.
+ */
+@JsExport
+fun methodParamsPreset(name: String): MethodParamsJs = when (name.lowercase()) {
+  "isna" -> MethodParams.ISNA
+  "umd" -> MethodParams.UMD
+  else -> MethodParams.Default
+}.toJs()
+
+/** Compute prayer times for a given date from a full config object. */
+@JsExport
+fun computePrayerTimes(config: PrayerTimeConfigJs, year: Int, month: Int, day: Int): PrayerTimesJs {
+  val tz = FixedOffsetTimeZone(UtcOffset(seconds = config.timeZoneOffsetSeconds))
+  val date = LocalDateTime(year, month, day, 0, 0).toInstant(tz)
+  val calc = PrayerTimeCalculator {
+    latitude = config.latitude
+    longitude = config.longitude
+    timeZoneOffset = config.timeZoneOffsetSeconds
+    asrJuristic = config.asrJuristic
+    methodParams = config.methodParams.toCommon()
+    adjustHighLats = highLatitude(config.highLatitudeMethod)
+    countryCode = config.countryCode
+    fajrMinutes = config.fajrMinutes
+    sunriseMinutes = config.sunriseMinutes
+    dhuhrMinutes = config.dhuhrMinutes
+    asrMinutes = config.asrMinutes
+    maghribMinutes = config.maghribMinutes
+    ishaMinutes = config.ishaMinutes
+  }
+  val t = calc.calcPrayerTimes(date, tz)
+  return PrayerTimesJs(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha, t.tahajjud)
+}
+
+/** A Hijri (Umm al-Qura) date; [dayOfWeek] is ISO (1 = Monday .. 7 = Sunday). */
+@JsExport
+class HijriDateJs(
+  val year: Int,
+  val month: Int,
+  val day: Int,
+  val dayOfWeek: Int,
+)
+
+/**
+ * Convert a proleptic-Gregorian date to the Umm al-Qura (official Saudi) Hijri date.
+ * Identical to the native/Android result. Valid for Gregorian dates within 1300..1600 AH
+ * (~1882..2174 CE); throws outside that range. Returns the CIVIL date — declared Ramadan/Eid
+ * may differ by a day after a crescent sighting.
+ */
+@JsExport
+fun gregorianToHijri(year: Int, month: Int, day: Int): HijriDateJs {
+  val h = UmmAlQura.fromGregorian(year, month, day)
+  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek)
+}
+
+/** Sun/moon horizontal position: azimuth (0=N, clockwise) + altitude, degrees. */
+@JsExport
+class AzAltJs(val azimuth: Double, val altitude: Double)
+
+/** Moon state: az/alt (deg), distance (km), illuminated fraction (0..1). */
+@JsExport
+class MoonStateJs(val azimuth: Double, val altitude: Double, val distanceKm: Double, val illumination: Double)
+
+/** Which celestial bodies are usable as a heading reference right now. */
+@JsExport
+class UsableBodiesJs(val sun: Boolean, val moon: Boolean)
+
+/** Great-circle initial bearing to the Kaaba (0=N, clockwise), degrees. */
+@JsExport
+fun qiblaBearing(latitude: Double, longitude: Double): Double =
+  qiblaBearingCore(latitude, longitude)
+
+/** Sun azimuth/altitude at the given epoch-millis (UTC). */
+@JsExport
+fun sunPosition(latitude: Double, longitude: Double, epochMillis: Double): AzAltJs {
+  val p = sunPositionCore(latitude, longitude, Instant.fromEpochMilliseconds(epochMillis.toLong()))
+  return AzAltJs(p.azimuth, p.altitude)
+}
+
+/** Moon position/state at the given epoch-millis (UTC). */
+@JsExport
+fun moonPosition(latitude: Double, longitude: Double, epochMillis: Double): MoonStateJs {
+  val m = moonPositionCore(latitude, longitude, Instant.fromEpochMilliseconds(epochMillis.toLong()))
+  return MoonStateJs(m.azimuth, m.altitude, m.distanceKm, m.illumination)
+}
+
+/** Sun/moon usability for compass-less qibla at the given epoch-millis (UTC). */
+@JsExport
+fun usableBodies(latitude: Double, longitude: Double, epochMillis: Double): UsableBodiesJs {
+  val u = usableBodiesCore(latitude, longitude, Instant.fromEpochMilliseconds(epochMillis.toLong()))
+  return UsableBodiesJs(u.sun, u.moon)
+}

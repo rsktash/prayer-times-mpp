@@ -1,0 +1,18 @@
+# Gradle / build
+.gradle/
+build/
+.kotlin/
+
+# Local machine config (Android SDK path) — never commit
+local.properties
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+
+# Note: kotlin-js-store/ (yarn.lock) IS committed for reproducible JS builds.

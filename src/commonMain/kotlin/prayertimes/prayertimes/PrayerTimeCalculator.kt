@@ -1,0 +1,558 @@
+package prayertimes.prayertimes
+
+import kotlinx.datetime.*
+import prayertimes.celestial.SolarPosition
+import prayertimes.model.*
+import kotlin.math.*
+import kotlin.time.ExperimentalTime
+
+class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
+
+  constructor(block: PrayerTimeConfig.() -> Unit) : this(PrayerTimeConfig().apply(block))
+
+  // region variables
+  private var params: MethodParams = config.methodParams
+  private var asrJuristic: Int = config.asrJuristic        // Juristic method for Asr
+  private var adjustHighLats: HighLatitudeMethod =
+    config.adjustHighLats   // adjusting method for higher latitudes
+
+  private var fajrMinutes: Double = config.adjustments?.fajr ?: config.fajrMinutes
+  private var sunriseMinutes: Double = config.adjustments?.sunrise ?: config.sunriseMinutes
+  private var dhuhrMinutes: Double = config.adjustments?.dhuhr ?: config.dhuhrMinutes      // minutes after mid-day for Dhuhr
+  private var asrMinutes: Double = config.adjustments?.asr ?: config.asrMinutes
+  private var maghribMinutes: Double = config.adjustments?.maghrib ?: config.maghribMinutes
+  private var ishaMinutes: Double = config.adjustments?.isha ?: config.ishaMinutes
+
+  private var latitude: Double = config.latitude       // latitude
+  private var longitude: Double = config.longitude       // longitude
+  private var timeZoneOffset: Int = config.timeZoneOffset       // time-zone
+  // endregion
+
+
+  private var countryCode: String? = config.countryCode
+  private lateinit var cityName: String
+
+  private var nearestLatitudeCalculator: PrayerTimeCalculator? = null
+
+  fun calcPrayerTimes(
+    date: Instant,
+    timeZone: TimeZone,
+  ): RawPrayerTimes {
+    val middleOfDay = date.middleOfDay(timeZone)
+    val dataAndJulian = DateAndJulian(
+      date = middleOfDay,
+      timeZone = timeZone,
+      jDate = calcJulianDate(middleOfDay, timeZone)
+    )
+    initHighLatCalc()
+
+    return computeDayTimes(dataAndJulian)
+  }
+
+  private fun getTahajjudTime(fajr: Double, isha: Double): Double {
+
+    return isha + timeDiff(isha, fajr) / 3 * 2
+  }
+
+  private fun initHighLatCalc() {
+    if (adjustHighLats == HighLatitudeMethod.NearestLatitude) {
+      nearestLatitudeCalculator = PrayerTimeCalculator(config).also {
+        it.latitude = 45.0
+        it.longitude = longitude
+        it.adjustHighLats = HighLatitudeMethod.None
+      }
+    } else if (adjustHighLats == HighLatitudeMethod.MeccaTime) {
+      nearestLatitudeCalculator = PrayerTimeCalculator(config).also {
+        it.latitude = 21.3891
+        it.longitude = 39.8579
+        it.adjustHighLats = HighLatitudeMethod.None
+      }
+    }
+  }
+
+
+  //region Calculation Functions
+  // References:
+  // http://www.ummah.net/astronomy/saltime
+  // http://aa.usno.navy.mil/faq/docs/SunApprox.html
+
+
+  // compute declination angle of sun and equation of time
+  private fun sunPosition(jd: Double): DoubleArray {
+    return SolarPosition.declinationAndEqT(jd)
+  }
+
+  // compute equation of time
+  private fun equationOfTime(jd: Double): Double {
+    return sunPosition(jd)[1]
+  }
+
+  // compute declination angle of sun
+  private fun sunDeclination(jd: Double): Double {
+    return sunPosition(jd)[0]
+  }
+
+  // compute mid-day (Peshin, Zawal) time
+  private fun computeMidDay(jDate: Double, t: Double): Double {
+    val T = equationOfTime(jDate + t)
+    return fixHour(12 - T)
+  }
+
+  // compute time for a given angle G
+  private fun computeTime(jDate: Double, G: Double, t: Double): Double {
+    val D = sunDeclination(jDate + t)
+    val Z = computeMidDay(jDate, t)
+    val V =
+      1 / 15.0 * darccos((-dsin(G) - dsin(D) * dsin(latitude)) / (dcos(D) * dcos(latitude)))
+    return Z + if (G > 90) -V else V
+  }
+
+  // compute the time of Asr
+  // Shafii: step=1, Hanafi: step=2
+  private fun computeAsr(jDate: Double, step: Int, t: Double): Double {
+    val D = sunDeclination(jDate + t)
+    val G = -darccot(step + dtan(abs(latitude - D)))
+    return computeTime(jDate, G, t)
+  }
+
+  //endregion
+
+  //region Compute Prayer Times
+
+  // compute prayer times at given julian timestamp
+  private fun computeTimes(dataAndJulian: DateAndJulian, times: DoubleArray): RawPrayerTimes {
+    val t = dayPortion(times)
+
+    val tSunrise = computeTime(dataAndJulian.jDate, 180 - 0.833, t[1])
+    val tSunset = computeTime(dataAndJulian.jDate, 0.833, t[4])
+    val tDhuhr = computeMidDay(dataAndJulian.jDate, t[2]) + 0.0833 //5 minutes after zawal
+    val tDuha = tSunrise + timeDiff(tSunrise, tDhuhr) / 4 //3
+
+    val tMaghrib = computeTime(dataAndJulian.jDate, params.maghribValue, t[5])
+    val tFajr = computeTime(dataAndJulian.jDate, 180 - params.fajrValue, t[0])
+    val tAsr = computeAsr(dataAndJulian.jDate, asrJuristic, t[3])
+    val tIsha = computeTime(dataAndJulian.jDate, params.ishaValue, t[6])
+
+    return RawPrayerTimes(
+      dataAndJulian.date,
+      tFajr,
+      tSunrise,
+      tDuha,
+      tDhuhr,
+      tAsr,
+      tSunset,
+      tMaghrib,
+      tIsha,
+      0.0
+    )
+
+  }
+
+  // compute prayer times at given julian timestamp
+  private fun computeDayTimes(dataAndJulian: DateAndJulian): RawPrayerTimes {
+    val times = doubleArrayOf(5.0, 6.0, 12.0, 13.0, 18.0, 18.0, 18.0) //default times
+
+    val prayerTimes = computeTimes(dataAndJulian, times)
+
+    return adjustTimes(dataAndJulian, prayerTimes)
+  }
+
+
+  // adjust times in a prayer time array
+  private fun adjustTimes(dataInfo: DateAndJulian, times: RawPrayerTimes): RawPrayerTimes {
+
+    // add timezone shift
+    val tzShift = timeZoneOffset.toDouble() / TimeUtils.HOUR_SECONDS - longitude / 15
+    times.fajr += tzShift
+    times.sunrise += tzShift
+    times.duha += tzShift
+    times.dhuhr += tzShift
+    times.asr += tzShift
+    times.sunset += tzShift
+    times.maghrib += tzShift
+    times.isha += tzShift
+    times.tahajjud += tzShift
+
+    if (params.maghribMethod == CalcMethod.Minutes) {
+      times.maghrib = times.sunset + params.maghribValue / 60
+    }
+
+    // fajr alkhorazmiy
+    if (params.fajrMethod == CalcMethod.Minutes) {
+      times.fajr = times.sunrise + params.fajrValue / 60
+    }
+
+    // Asr  alkhorazmiy
+    if (params.asrMethod == CalcMethod.Minutes) {
+      times.asr = times.maghrib + params.asrValue / 60
+    }
+
+    // Isha  alkhorazmiy
+    if (params.ishaMethod == CalcMethod.Minutes) {
+      times.isha = times.maghrib + params.ishaValue / 60
+    }
+
+    //add minutes
+    times.fajr += fajrMinutes / 60
+    times.sunrise += sunriseMinutes / 60
+    times.dhuhr += dhuhrMinutes / 60
+    times.asr += asrMinutes / 60
+    times.maghrib += maghribMinutes / 60
+    times.isha += ishaMinutes / 60
+
+    if (adjustHighLats != HighLatitudeMethod.None)
+      adjustHighLatTimes(adjustHighLats, dataInfo, times)
+    else if (times.fajr.isNaN() || times.isha.isNaN()) {
+      adjustHighLats = defaultHighLatitudeMethod(countryCode, latitude, longitude)
+      initHighLatCalc()
+      adjustHighLatTimes(adjustHighLats, dataInfo, times)
+    }
+
+    return addTahajjudTime(times)
+  }
+
+  private fun addTahajjudTime(times: RawPrayerTimes): RawPrayerTimes {
+
+    times.tahajjud = getTahajjudTime(times.fajr, times.isha)
+
+    return times
+  }
+
+
+  // adjust fajr, isha and maghrib for locations in higher latitudes
+  private fun adjustHighLatTimes(
+    method: HighLatitudeMethod,
+    dateInfo: DateAndJulian,
+    times: RawPrayerTimes,
+  ): RawPrayerTimes {
+    when (method) {
+      HighLatitudeMethod.None -> throw Exception("is not supported")
+      HighLatitudeMethod.OneThird,
+      HighLatitudeMethod.OneSeventh,
+      HighLatitudeMethod.Midnight,
+      HighLatitudeMethod.AngleBased,
+      -> {
+
+        val nightTime = timeDiff(times.sunset, times.sunrise) // sunset to sunrise
+
+        // adjust fajr
+        val fajrDiff = nightPortion(dateInfo, params.fajrValue, TimeName.Fajr) * nightTime
+        if (params.fajrMethod == CalcMethod.Angle
+          && (times.fajr.isNaN() || timeDiff(times.fajr, times.sunrise) > fajrDiff)
+        ) {
+          times.fajr = times.sunrise - fajrDiff
+        }
+
+        // adjust isha
+        val ishaAngle =
+          if (params.ishaMethod == CalcMethod.Angle) params.ishaValue else 18.0
+        val ishaDiff = nightPortion(dateInfo, ishaAngle, TimeName.Isha) * nightTime
+        if (params.ishaMethod == CalcMethod.Angle
+          && (times.isha.isNaN() || timeDiff(times.sunset, times.isha) > ishaDiff)
+        ) {
+          times.isha = times.sunset + ishaDiff
+        }
+        // adjust maghrib
+        val maghribAngle =
+          if (params.maghribMethod == CalcMethod.Angle) params.maghribValue else 4.0
+        val maghribDiff = nightPortion(dateInfo, maghribAngle, TimeName.Maghrib) * nightTime
+        if (times.maghrib.isNaN() || timeDiff(times.sunset, times.maghrib) > maghribDiff) {
+          times.maghrib = times.sunset + maghribDiff
+        }
+
+      }
+      HighLatitudeMethod.MeccaTime,
+      HighLatitudeMethod.NearestLatitude,
+      -> {
+        val modTimes = nearestLatitudeCalculator!!.calcPrayerTimes(dateInfo.date, dateInfo.timeZone)
+
+        val fajrProp = (modTimes.sunrise - modTimes.fajr) / (modTimes.sunset - modTimes.sunrise)
+        val fajrDiff = (times.sunset - times.sunrise) * fajrProp
+        times.fajr = times.sunrise - fajrDiff
+
+        val ishaProp = (modTimes.isha - modTimes.sunset) / (modTimes.sunset - modTimes.sunrise)
+        val ishaDiff = (times.sunset - times.sunrise) * ishaProp
+        times.isha = times.sunset + ishaDiff
+      }
+    }
+
+    return times
+  }
+
+
+  // the night portion used for adjusting times in higher latitudes
+  private fun nightPortion(dateInfo: DateAndJulian, angle: Double, time: TimeName): Double {
+    return when (adjustHighLats) {
+      HighLatitudeMethod.AngleBased -> 1.0 / 60 * angle
+      HighLatitudeMethod.Midnight -> 1.0 / 2.0
+      HighLatitudeMethod.OneThird -> 1.0 / 3.0
+      HighLatitudeMethod.OneSeventh -> 1.0 / 7.0
+      HighLatitudeMethod.NearestLatitude,
+      HighLatitudeMethod.MeccaTime,
+      -> {
+        val times = nearestLatitudeCalculator!!.calcPrayerTimes(dateInfo.date, dateInfo.timeZone)
+        val nightLength = timeDiff(times.sunset, times.sunrise)
+        val fajrLength = timeDiff(times.fajr, times.sunrise)
+        val ishaLength = timeDiff(times.maghrib, times.isha)
+        when (time) {
+          TimeName.Fajr -> fajrLength / nightLength
+          TimeName.Isha -> ishaLength / nightLength
+          else -> throw Throwable("not supported")
+        }
+      }
+      else -> 0.0
+    }
+  }
+
+
+  // convert hours to day portions
+  private fun dayPortion(times: DoubleArray): DoubleArray {
+    for (i in 0..6)
+      times[i] /= 24.0
+    return times
+  }
+  //endregion
+
+  // region Misc Functions
+  // compute the difference between two times
+  private fun timeDiff(time1: Int, time2: Int): Double {
+    return fixHour((time2 - time1).toDouble())
+  }
+
+  private fun timeDiff(time1: Double, time2: Double): Double {
+    return fixHour(time2 - time1)
+  }
+
+  //endregion
+
+  companion object {
+
+    val gmtOffset: Double = TimeZone.currentSystemDefault()
+      .offsetAt(Clock.System.now()).totalSeconds.toDouble() / TimeUtils.HOUR_SECONDS
+
+    fun getStartYear(sex: Int): Int {
+      val years = intArrayOf(12, 9)
+      return years[sex]
+    }
+
+
+    fun calcStartOfDay(dateTime: LocalDateTime): LocalDateTime {
+      return LocalDateTime(dateTime.year, dateTime.month, dateTime.dayOfMonth, 0, 0)
+    }
+
+
+    fun julianDate(year: Int, month: Int, day: Int): Double {
+      val A = floor((year / 100).toDouble())
+      val B = floor(A / 4)
+      val C = 2 - A + B
+      val Dd = day.toDouble()
+      val Ee = floor(365.25 * (year + 4716))
+      val F = floor(30.6001 * (month + 1))
+
+      return C + Dd + Ee + F - 1524.5
+
+    }
+
+    private fun calcJulianDate(
+      instant: Instant,
+      tz: TimeZone = TimeZone.currentSystemDefault(),
+    ): Double {
+      val dateTime = instant.toLocalDateTime(tz)
+      var year = dateTime.year
+      var month = dateTime.monthNumber
+
+      if (month < 3) {
+        year--
+        month += 12
+      }
+
+      val day = dateTime.dayOfMonth
+      val hour = dateTime.hour
+      val minute = dateTime.minute
+      val second = dateTime.second
+
+      val offset = tz.offset()
+      val d = day + (hour - offset + (minute + second / 60.0) / 60.0) / 24.0
+      val jd = floor(365.25 * (year + 4716.0)) + floor(30.6001 * (month + 1)) + d - 1524.5
+      val a = floor(year / 100.0)
+      val b = if (jd > 2299160.0) 2.0 - a + floor(a / 4.0) else 0.0
+
+      return jd + b
+    }
+
+    // Gregorian Calendar adopted Oct. 15, 1582 (2299161)
+    private const val JGREG = 15 + 31 * (10 + 12 * 1582)
+
+    private const val HALF_SECOND = 0.5
+
+    fun fromJulian(jDate: Double): LocalDateTime {
+      val julian = jDate + HALF_SECOND / 86400.0
+      var ja = julian.toInt()
+      if (ja >= JGREG) {
+        val jalpha = (((ja - 1867216) - 0.25) / 36524.25).toInt()
+        ja = ja + 1 + jalpha - jalpha / 4
+      }
+
+      val jb = ja + 1524
+      val jc = (6680.0 + ((jb - 2439870) - 122.1) / 365.25).toInt()
+      val jd = 365 * jc + jc / 4
+      val je = ((jb - jd) / 30.6001).toInt()
+      val day = jb - jd - (30.6001 * je).toInt()
+      var month = je - 1
+      if (month > 12)
+        month -= 12
+      var year = jc - 4715
+      if (month > 2)
+        year--
+      if (year <= 0)
+        year--
+
+      return LocalDateTime(year, month, day, 0, 0)
+    }
+
+
+    // region Trigonometric Functions
+    // degree sin
+    private fun dsin(d: Double): Double {
+      return sin(dtr(d))
+    }
+
+    // degree cos
+    private fun dcos(d: Double): Double {
+      return cos(dtr(d))
+    }
+
+    // degree tan
+    private fun dtan(d: Double): Double {
+      return tan(dtr(d))
+    }
+
+    // degree arcsin
+    private fun darcsin(x: Double): Double {
+      return rtd(asin(x))
+    }
+
+    // degree arccos
+    private fun darccos(x: Double): Double {
+      return rtd(acos(x))
+    }
+
+    // degree arctan
+    private fun darctan(x: Double): Double {
+      return rtd(atan(x))
+    }
+
+    // degree arctan2
+    private fun darctan2(y: Double, x: Double): Double {
+      return rtd(atan2(y, x))
+    }
+
+    // degree arccot
+    private fun darccot(x: Double): Double {
+      return rtd(atan(1 / x))
+    }
+
+    // degree to radian
+    private fun dtr(d: Double): Double {
+      return d * PI / 180.0
+    }
+
+    // radian to degree
+    private fun rtd(r: Double): Double {
+      return r * 180.0 / PI
+    }
+
+    // range reduce angle in degrees.
+    private fun fixAngle(a: Double): Double {
+      var a = a
+      a -= 360.0 * floor(a / 360.0)
+      a = if (a < 0) a + 360.0 else a
+      return a
+    }
+
+    // range reduce hours to 0..23
+    internal fun fixHour(a: Double): Double {
+      var a = a
+      a -= 24.0 * floor(a / 24.0)
+      a = if (a < 0) a + 24.0 else a
+      return a
+    }
+    // endregion
+  }
+}
+
+
+@OptIn(ExperimentalTime::class)
+fun RawPrayerTimes.convertToDate(): PrayerTimes {
+
+  val prayerTimes = PrayerTimes()
+
+  val dTimesArray = this.toList()
+  val iTimesArray = prayerTimes.toList()
+  val date = this.date
+
+  for (i in 1..dTimesArray.size) {
+    val doubleTime = dTimesArray[i - 1]
+    val instantTime = iTimesArray[i - 1]
+    if (doubleTime.time.isNaN())
+      instantTime.time = Instant.fromEpochMilliseconds(date.toEpochMilliseconds())
+    else {
+      val day = if (doubleTime.time > 24) 1 else 0
+      doubleTime.time =
+        PrayerTimeCalculator.fixHour(doubleTime.time + 0.5 / 60)  // add 0.5 minutes to round
+      val hours = floor(doubleTime.time).toInt()
+      val minutes = floor((doubleTime.time - hours) * 60).toInt()
+
+      val dTime = date.toLocalDateTime(prayerTimes.timeZone)
+      val nTime = dTime.date.plus(day, DateTimeUnit.DAY)
+      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.dayOfMonth, hours, minutes)
+      instantTime.time = newTime.toInstant(prayerTimes.timeZone)
+    }
+  }
+
+  return prayerTimes.apply { fromList(iTimesArray) }
+}
+
+
+@OptIn(ExperimentalTime::class)
+fun RawPrayerTimes.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes {
+
+  val date = this.date
+  val localDate = date.toLocalDateTime(timeZone)
+  val prayerTimes = LocalPrayerTimes(
+    date = date,
+    fajr = localDate,
+    sunrise = localDate,
+    duha = localDate,
+    dhuhr = localDate,
+    asr = localDate,
+    sunset = localDate,
+    maghrib = localDate,
+    isha = localDate,
+    tahajjud = localDate,
+  )
+
+  val dTimesArray = this.toList()
+  val iTimesArray = prayerTimes.toList()
+
+  for (i in 1..dTimesArray.size) {
+    val doubleTime = dTimesArray[i - 1]
+    val instantTime = iTimesArray[i - 1]
+    if (doubleTime.time.isNaN())
+      instantTime.time = date.toLocalDateTime(timeZone)
+    else {
+      val day = if (doubleTime.time > 24) 1 else 0
+      doubleTime.time =
+        PrayerTimeCalculator.fixHour(doubleTime.time + 0.5 / 60)  // add 0.5 minutes to round
+      val hours = floor(doubleTime.time).toInt()
+      val minutes = floor((doubleTime.time - hours) * 60).toInt()
+
+      val dTime = date.toLocalDateTime(timeZone)
+      val nTime = dTime.date.plus(day, DateTimeUnit.DAY)
+      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.dayOfMonth, hours, minutes)
+      instantTime.time = newTime
+    }
+  }
+
+  return prayerTimes.apply { fromList(iTimesArray) }
+}
