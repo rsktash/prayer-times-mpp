@@ -28,7 +28,7 @@ math, Android math, and a TS/Aladhan proxy on the server.
 
 `mt-mpp/common/algorithm/` is a near-clean KMP module — pure math in `commonMain`,
 source sets for `androidMain` / `iosMain` / `jvmCommonMain`, package
-`muslimtaqvimi.algorithm.*`. Extract the `prayertimes/`, `astro/`, and `hijri/`
+`mt.algorithm.*`. Extract the `prayertimes/`, `astro/`, and `hijri/`
 packages. The messy state code (`AppUser`, MVI/state types) in `core/` is **NOT**
 in scope — but see "Dependency decoupling" below: prayertimes does reference a
 small subset of `core` value types that must be vendored.
@@ -39,7 +39,7 @@ small subset of `core` value types that must be vendored.
   `common/` nesting — `prayertimes` is the whole artifact).
 - **Scope:** include `prayertimes` + `astro` + `hijri`. JS target ships
   prayer-times only; **Hijri on JS = NotImplemented stub** (see below).
-- **Package rename:** `muslimtaqvimi.algorithm` → `prayertimes`.
+- **Package rename:** `mt.algorithm` → `prayertimes`.
 - **Targets:** `android`, `jvm`, `js(IR){ browser(); nodejs() }`, `iosX64`,
   `iosArm64`, `iosSimulatorArm64`.
 - **Distribution (dual-channel, GitHub Packages):**
@@ -56,10 +56,10 @@ small subset of `core` value types that must be vendored.
 ## Dependency decoupling (the real extraction work)
 
 The "pure math" claim is *almost* true. `PrayerTimeCalculator` /
-`PrayerTimesExtended` import `muslimtaqvimi.core` value types. To cut the
+`PrayerTimesExtended` import `mt.core` value types. To cut the
 `:common:core` umbilical:
 
-- **Vendor a trimmed, immutable subset** of `muslimtaqvimi.core` into
+- **Vendor a trimmed, immutable subset** of `mt.core` into
   `prayertimes.model`: `TimeName`, `TimeDiff`, `HighLatitudeMethod`, `MosqueTime`,
   `SilentMode`, `PrayerAdjustments`, `TimeUtils`. Copy only what prayertimes
   references — leave `AppUser` and MVI/state types behind.
@@ -166,7 +166,7 @@ dhikr-d1x.1  [closed] task p1 New repo + extract prayertimes/astro/hijri, rename
 assignee: Rustam / Claude Opus 4.8
 created:  2026-06-02 00:14:10
 updated:  2026-06-02 00:42:37
-closed:   2026-06-02 00:42:37 (Done — prayertimes/astro/hijri extracted to prayer-times-mpp, pkg renamed muslimtaqvimi.algorithm->prayertimes, 7 core types + 2 pure helpers vendored, napier/ktor dropped, kotlinx-datetime retained. All native targets (jvm+android+iosArm64+iosX64+iosSimulatorArm64) compile green. PrayerTimeCalculator/PrayerTimesExtended signatures byte-identical. Commit deferred per housing convention.)
+closed:   2026-06-02 00:42:37 (Done — prayertimes/astro/hijri extracted to prayer-times-mpp, pkg renamed mt.algorithm->prayertimes, 7 core types + 2 pure helpers vendored, napier/ktor dropped, kotlinx-datetime retained. All native targets (jvm+android+iosArm64+iosX64+iosSimulatorArm64) compile green. PrayerTimeCalculator/PrayerTimesExtended signatures byte-identical. Commit deferred per housing convention.)
 
 ### Task 1: New repo + extract prayertimes/astro/hijri (android+jvm+ios)
 
@@ -180,11 +180,11 @@ Depends on: — (first task)
 **Acceptance Gate — this task is DONE when ALL pass:**
 - [ ] `github.com/rsktash/prayer-times-mpp` exists with a single-module Gradle KMP build (no `common/` nesting).
 - [ ] Targets configured and compiling: `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64` (JS deliberately absent — Task 2).
-- [ ] Packages `prayertimes`, `prayertimes.astro`, `prayertimes.hijri` present; ZERO references to `muslimtaqvimi.algorithm` remain (`grep -rn muslimtaqvimi.algorithm src` → empty).
-- [ ] `prayertimes.model` contains vendored copies of exactly: `TimeName`, `TimeDiff`, `HighLatitudeMethod`, `MosqueTime`, `SilentMode`, `PrayerAdjustments`, `TimeUtils` — and nothing else from core (`grep -rn "muslimtaqvimi.core" src` → empty).
+- [ ] Packages `prayertimes`, `prayertimes.astro`, `prayertimes.hijri` present; ZERO references to `mt.algorithm` remain (`grep -rn mt.algorithm src` → empty).
+- [ ] `prayertimes.model` contains vendored copies of exactly: `TimeName`, `TimeDiff`, `HighLatitudeMethod`, `MosqueTime`, `SilentMode`, `PrayerAdjustments`, `TimeUtils` — and nothing else from core (`grep -rn "mt.core" src` → empty).
 - [ ] No `napier` and no `ktor` in `build.gradle.kts`; `kotlinx-datetime` retained.
 - [ ] `./gradlew compileKotlinJvm compileKotlinIosArm64` (and android/iosX64/iosSimulatorArm64 variants) succeed.
-- [ ] Public signatures of `PrayerTimeCalculator` / `PrayerTimesExtended` are byte-identical to the mt-mpp originals (diff of method signatures empty) — verified against `../mt-mpp/common/algorithm/src/commonMain/kotlin/muslimtaqvimi/algorithm/prayertimes/PrayerTimeCalculator.kt`.
+- [ ] Public signatures of `PrayerTimeCalculator` / `PrayerTimesExtended` are byte-identical to the mt-mpp originals (diff of method signatures empty) — verified against `../mt-mpp/common/algorithm/src/commonMain/kotlin/mt/algorithm/prayertimes/PrayerTimeCalculator.kt`.
 
 **Drift Detectors:**
 - DO NOT add the JS target or a jsMain Hijri stub — that is Task 2's job.
@@ -196,21 +196,21 @@ Depends on: — (first task)
 **Files:**
 - Create (NEW repo, unverifiable destinations):
   - `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `gradle.properties`, `gradle/wrapper/*`
-  - `src/commonMain/kotlin/prayertimes/**` ← from `../mt-mpp/common/algorithm/src/commonMain/kotlin/muslimtaqvimi/algorithm/{prayertimes,astro,hijri}/**`
-  - `src/commonMain/kotlin/prayertimes/model/**` ← vendored subset of `muslimtaqvimi.core`
-  - `src/iosMain/kotlin/prayertimes/hijri/HijriCalendar.kt` ← from `../mt-mpp/common/algorithm/src/iosMain/kotlin/muslimtaqvimi/algorithm/hijri/HijriCalendar.kt`
-  - `src/jvmCommonMain/kotlin/prayertimes/hijri/HijriCalendar.kt` ← from `../mt-mpp/common/algorithm/src/jvmCommonMain/kotlin/muslimtaqvimi/algorithm/hijri/HijriCalendar.kt`
+  - `src/commonMain/kotlin/prayertimes/**` ← from `../mt-mpp/common/algorithm/src/commonMain/kotlin/mt/algorithm/{prayertimes,astro,hijri}/**`
+  - `src/commonMain/kotlin/prayertimes/model/**` ← vendored subset of `mt.core`
+  - `src/iosMain/kotlin/prayertimes/hijri/HijriCalendar.kt` ← from `../mt-mpp/common/algorithm/src/iosMain/kotlin/mt/algorithm/hijri/HijriCalendar.kt`
+  - `src/jvmCommonMain/kotlin/prayertimes/hijri/HijriCalendar.kt` ← from `../mt-mpp/common/algorithm/src/jvmCommonMain/kotlin/mt/algorithm/hijri/HijriCalendar.kt`
 
 **Before you start:**
 - Read: `../mt-mpp/common/algorithm/build.gradle.kts` — current plugins/deps/source-set wiring to strip down (drop napier, ktor, `:common:core`, the mt convention plugins `rs.tm.*`).
-- Read: `../mt-mpp/common/algorithm/src/commonMain/kotlin/muslimtaqvimi/algorithm/prayertimes/*.kt` — confirm exactly which `muslimtaqvimi.core` symbols are referenced before vendoring (`TimeName`, `TimeDiff`, `HighLatitudeMethod`, `MosqueTime`, `SilentMode`, `PrayerAdjustments`, `TimeUtils`).
-- Read: `../mt-mpp/common/algorithm/src/commonMain/kotlin/muslimtaqvimi/algorithm/hijri/IslamCalendar.kt` — the single `expect class HijriCalendar` declaration that the iOS/JVM actuals satisfy.
+- Read: `../mt-mpp/common/algorithm/src/commonMain/kotlin/mt/algorithm/prayertimes/*.kt` — confirm exactly which `mt.core` symbols are referenced before vendoring (`TimeName`, `TimeDiff`, `HighLatitudeMethod`, `MosqueTime`, `SilentMode`, `PrayerAdjustments`, `TimeUtils`).
+- Read: `../mt-mpp/common/algorithm/src/commonMain/kotlin/mt/algorithm/hijri/IslamCalendar.kt` — the single `expect class HijriCalendar` declaration that the iOS/JVM actuals satisfy.
 - Locate the seven core types in the mt-mpp source tree (they live under `mt-mpp/common/core`) and copy clean, immutable versions; drop any methods that reference out-of-scope state.
 
 **Milestone steps (expand into bite-sized steps inside the new repo):**
 - [ ] **Step 1: Init repo + Gradle KMP skeleton** → gate: repo exists / targets compile. `git init`, push to `git@github.com:rsktash/prayer-times-mpp.git`, author `rsktash`. Add wrapper, `settings.gradle.kts`, root `build.gradle.kts` with the KMP plugin and the five native targets. MIT `LICENSE` may be added here or in Task 3 (Task 3 gate owns it).
-- [ ] **Step 2: Copy prayertimes + astro packages, rename** → gate: no `muslimtaqvimi.algorithm` refs. Copy sources, rewrite package declarations `muslimtaqvimi.algorithm` → `prayertimes`, fix imports.
-- [ ] **Step 3: Vendor the seven core value types into `prayertimes.model`** → gate: no `muslimtaqvimi.core` refs / exactly seven types. Copy trimmed immutable versions; repoint imports.
+- [ ] **Step 2: Copy prayertimes + astro packages, rename** → gate: no `mt.algorithm` refs. Copy sources, rewrite package declarations `mt.algorithm` → `prayertimes`, fix imports.
+- [ ] **Step 3: Vendor the seven core value types into `prayertimes.model`** → gate: no `mt.core` refs / exactly seven types. Copy trimmed immutable versions; repoint imports.
 - [ ] **Step 4: Copy hijri package + iOS/JVM actuals** → gate: packages present. Keep `expect class HijriCalendar` + iosMain/jvmCommonMain actuals; leave the orphaned pure-math `HijriCalendar_` in commonMain (documented future JS path).
 - [ ] **Step 5: Compile all native targets** → gate: gradle compiles. Run `./gradlew compileKotlinJvm compileKotlinIosArm64 compileKotlinIosX64 compileKotlinIosSimulatorArm64` and assembleDebug for android.
 - [ ] **Step 6: Verify signature parity + commit** → gate: signatures byte-identical. Diff public signatures vs mt-mpp originals; commit `feat: extract prayertimes/astro/hijri from mt-mpp (dhikr-d1x.1)`.
@@ -380,7 +380,7 @@ Depends on: Task 3 (#dhikr-d1x.3) — the Maven artifact must be published.
 
 **Acceptance Gate — this task is DONE when ALL pass:**
 - [ ] mt-mpp's GitHub Packages Maven repo + the `uz.rsteam.rsktash:prayer-times:0.1.0` dependency are declared; every module that depended on `:common:algorithm` now depends on the published artifact.
-- [ ] ZERO call-site changes: imports update `muslimtaqvimi.algorithm.*` → `prayertimes.*`, but no method signatures at call sites change (the byte-identical-API guarantee from Task 1).
+- [ ] ZERO call-site changes: imports update `mt.algorithm.*` → `prayertimes.*`, but no method signatures at call sites change (the byte-identical-API guarantee from Task 1).
 - [ ] mt-mpp builds green on all its targets and an end-to-end smoke (compute prayer times for a known place) matches pre-swap output.
 - [ ] `mt-mpp/common/algorithm` module is removed from `settings.gradle.kts` ONLY after the above is green.
 
@@ -396,12 +396,12 @@ Depends on: Task 3 (#dhikr-d1x.3) — the Maven artifact must be published.
 
 **Before you start:**
 - Read: `../mt-mpp/settings.gradle.kts` — find the `:common:algorithm` include and the repositories block.
-- Run: `grep -rln "muslimtaqvimi.algorithm" ../mt-mpp --include=*.kt` — enumerate every call site whose imports must be repointed.
+- Run: `grep -rln "mt.algorithm" ../mt-mpp --include=*.kt` — enumerate every call site whose imports must be repointed.
 - Read: `../mt-mpp/common/algorithm/build.gradle.kts` — confirm which modules depend on it.
 
 **Milestone steps:**
 - [ ] **Step 1: Add Maven repo + dependency coordinate** → gate: dependency declared. GitHub Packages repo with PAT in `settings.gradle.kts` repositories.
-- [ ] **Step 2: Repoint imports `muslimtaqvimi.algorithm` → `prayertimes` at all call sites** → gate: zero call-site signature changes. Imports only.
+- [ ] **Step 2: Repoint imports `mt.algorithm` → `prayertimes` at all call sites** → gate: zero call-site signature changes. Imports only.
 - [ ] **Step 3: Build all targets + run e2e prayer-times smoke** → gate: green + output matches. Compare against pre-swap values.
 - [ ] **Step 4: Remove `:common:algorithm` include + delete module** → gate: module removed after green. Final cleanup.
 - [ ] **Step 5: Commit in mt-mpp** → `refactor: consume published prayer-times lib, drop in-tree algorithm (dhikr-d1x.4)`.
