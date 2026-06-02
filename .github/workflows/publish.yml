@@ -8,6 +8,11 @@ on:
     tags:
       - "v*"
 
+# Run GitHub's JS-based actions (checkout, setup-java, setup-bun) on Node 24
+# instead of the deprecated Node 20 bundled in the runner.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   publish:
     runs-on: macos-14 # macOS runner so the iOS (Kotlin/Native) targets can build

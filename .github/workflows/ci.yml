@@ -13,6 +13,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Run GitHub's JS-based actions (checkout, setup-java) on Node 24 instead of the
+# deprecated Node 20 bundled in the runner. Unrelated to our Bun publish step.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   check:
     runs-on: macos-14 # macOS so the iOS (Kotlin/Native) targets compile + test
