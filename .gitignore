@@ -16,3 +16,6 @@ local.properties
 .DS_Store
 
 # Note: kotlin-js-store/ (yarn.lock) IS committed for reproducible JS builds.
+
+# Gradle 9 daemon JVM auto-provisioning criteria (use the launching JDK instead)
+gradle/gradle-daemon-jvm.properties
