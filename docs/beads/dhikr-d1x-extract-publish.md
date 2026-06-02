@@ -3,10 +3,20 @@
 **Snapshot:** 2026-06-02 · extracted from the dhikr-mpp bd (beads) tracker.
 **Repo:** this one (`rsktash/prayer-times-mpp`).
 
+> **⚠️ Published coordinates differ from this plan.** The bead bodies below describe a
+> **GitHub Packages** plan (`uz.rsteam.rsktash:prayer-times`, npm via GitHub Packages with a
+> PAT). At publish time this changed to **public registries** — strictly better, consumers
+> need no auth. The shipped `v0.1.0` is:
+> - **Maven Central** — `io.github.rsktash:prayer-times:0.1.0` (vanniktech + Sonatype Central
+>   Portal, GPG-signed). Consume with `mavenCentral()` + `implementation("io.github.rsktash:prayer-times:0.1.0")`.
+> - **npm** — `@rsktash/prayer-times@0.1.0` on public npmjs (`bun add @rsktash/prayer-times`).
+>
+> Treat the GitHub Packages / `uz.rsteam.rsktash` references below as historical.
+
 This document is the spec/plan of record for standing up and publishing this library:
 extracting the pure prayer-time math from mt-mpp, adding the JS target, and dual-channel
-publishing (Maven + npm) to GitHub Packages. Epic followed by all task beads in order,
-including live progress comments. Each bead is reproduced verbatim from the tracker.
+publishing (Maven + npm). Epic followed by all task beads in order, including live progress
+comments. Each bead is reproduced verbatim from the tracker.
 
 ---
 
