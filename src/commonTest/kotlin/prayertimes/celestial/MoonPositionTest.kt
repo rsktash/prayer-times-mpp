@@ -1,5 +1,6 @@
 package prayertimes.celestial
 import kotlinx.datetime.*
+import kotlin.time.Instant
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

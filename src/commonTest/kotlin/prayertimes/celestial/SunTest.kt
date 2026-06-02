@@ -1,5 +1,6 @@
 package prayertimes.celestial
 import kotlinx.datetime.*
+import kotlin.time.Instant
 import prayertimes.model.HighLatitudeMethod
 import prayertimes.prayertimes.PrayerTimeCalculator
 import kotlin.math.floor
