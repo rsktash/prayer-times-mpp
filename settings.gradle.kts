@@ -13,6 +13,6 @@ dependencyResolutionManagement {
   }
 }
 
-// Artifact base name — published as uz.rsteam.rsktash:prayer-times (the repo dir is
+// Artifact base name — published as io.github.rsktash:prayer-times (the repo dir is
 // prayer-times-mpp, but the published library is "prayer-times").
 rootProject.name = "prayer-times"
