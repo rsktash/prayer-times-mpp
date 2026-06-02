@@ -2,8 +2,8 @@ package prayertimes.prayertimes
 
 import prayertimes.model.TimeUtils
 import prayertimes.model.TimeName
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.offsetAt
 

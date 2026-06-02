@@ -4,7 +4,9 @@ import kotlinx.datetime.*
 import prayertimes.celestial.SolarPosition
 import prayertimes.model.*
 import kotlin.math.*
+import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
@@ -337,7 +339,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
 
     fun calcStartOfDay(dateTime: LocalDateTime): LocalDateTime {
-      return LocalDateTime(dateTime.year, dateTime.month, dateTime.dayOfMonth, 0, 0)
+      return LocalDateTime(dateTime.year, dateTime.month, dateTime.day, 0, 0)
     }
 
 
@@ -359,14 +361,14 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
     ): Double {
       val dateTime = instant.toLocalDateTime(tz)
       var year = dateTime.year
-      var month = dateTime.monthNumber
+      var month = dateTime.month.number
 
       if (month < 3) {
         year--
         month += 12
       }
 
-      val day = dateTime.dayOfMonth
+      val day = dateTime.day
       val hour = dateTime.hour
       val minute = dateTime.minute
       val second = dateTime.second
@@ -505,7 +507,7 @@ fun RawPrayerTimes.convertToDate(): PrayerTimes {
 
       val dTime = date.toLocalDateTime(prayerTimes.timeZone)
       val nTime = dTime.date.plus(day, DateTimeUnit.DAY)
-      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.dayOfMonth, hours, minutes)
+      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.day, hours, minutes)
       instantTime.time = newTime.toInstant(prayerTimes.timeZone)
     }
   }
@@ -549,7 +551,7 @@ fun RawPrayerTimes.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes 
 
       val dTime = date.toLocalDateTime(timeZone)
       val nTime = dTime.date.plus(day, DateTimeUnit.DAY)
-      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.dayOfMonth, hours, minutes)
+      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.day, hours, minutes)
       instantTime.time = newTime
     }
   }

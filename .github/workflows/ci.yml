@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
           cache: gradle
 
       # Compiles and tests all targets (jvm, android, js, iosX64/Arm64/SimulatorArm64) —

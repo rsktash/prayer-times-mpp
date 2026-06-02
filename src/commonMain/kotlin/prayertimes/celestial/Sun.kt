@@ -1,5 +1,5 @@
 package prayertimes.celestial
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 private const val JD_UNIX_EPOCH = 2440587.5
 

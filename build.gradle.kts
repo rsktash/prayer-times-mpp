@@ -1,21 +1,23 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-  kotlin("multiplatform") version "2.0.21"
-  id("com.android.library") version "8.8.0"
-  kotlin("plugin.serialization") version "2.0.21"
-  // 0.34.0 is the newest release compatible with Gradle 8.12 (0.35.0 needs 8.13).
-  // It defaults to the Sonatype Central Portal and signs/wires KMP publications.
-  id("com.vanniktech.maven.publish") version "0.34.0"
+  alias(libs.plugins.kotlin.multiplatform)
+  alias(libs.plugins.android.kotlin.multiplatform.library)
+  alias(libs.plugins.kotlin.serialization)
+  // Central Portal publishing + KMP signing/wiring; version pinned in libs.versions.toml.
+  alias(libs.plugins.vanniktech.publish)
 }
 
 group = "io.github.rsktash"
 version = "0.1.0"
 
 kotlin {
-  androidTarget {
-    publishLibraryVariants("release")
-    compilations.all {
+  androidLibrary {
+    namespace = "prayertimes"
+    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    minSdk = libs.versions.android.minSdk.get().toInt()
+    withHostTestBuilder {}.configure {}
+    compilations.configureEach {
       compileTaskProvider.configure {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
       }
@@ -23,7 +25,7 @@ kotlin {
   }
   jvm()
   js(IR) {
-    moduleName = "prayer-times"
+    outputModuleName.set("prayer-times")
     browser()
     nodejs()
     binaries.library()
@@ -38,8 +40,10 @@ kotlin {
   sourceSets {
     val commonMain by getting {
       dependencies {
-        implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")
-        implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.7.3")
+        // api: datetime types (Instant, LocalDateTime, TimeZone) appear in the public
+        // API, so consumers must get it transitively on their compile classpath.
+        api(libs.kotlinx.datetime)
+        implementation(libs.kotlinx.serialization.core)
       }
     }
     val commonTest by getting {
@@ -47,18 +51,6 @@ kotlin {
         implementation(kotlin("test"))
       }
     }
-  }
-}
-
-android {
-  namespace = "prayertimes"
-  compileSdk = 35
-  defaultConfig {
-    minSdk = 24
-  }
-  compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
   }
 }
 

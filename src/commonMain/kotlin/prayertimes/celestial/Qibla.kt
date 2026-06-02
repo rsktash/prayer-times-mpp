@@ -1,5 +1,5 @@
 package prayertimes.celestial
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos

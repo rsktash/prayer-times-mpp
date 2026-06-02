@@ -1,0 +1,25 @@
+[versions]
+# Aligned with the consumer (dhikr-mpp/kmp-ui) so the published klibs and the
+# transitive kotlinx versions resolve without conflict.
+kotlin = "2.3.21"
+agp = "9.0.0"
+android-compileSdk = "36"
+# minSdk stays 24 (below the consumer's 26) so the library supports a wider range.
+android-minSdk = "24"
+kotlinx-datetime = "0.7.1"
+kotlinx-serialization = "1.10.0"
+# 0.36.0 — first vanniktech release for Gradle 9 (min JDK 17). Central Portal default.
+vanniktech-publish = "0.36.0"
+
+[libraries]
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+# AGP 9 KMP-native Android library plugin (replaces com.android.library, which AGP 9
+# no longer allows alongside the Kotlin Multiplatform plugin). Configures the android
+# target via kotlin { androidLibrary {} } instead of a top-level android {} block.
+android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+vanniktech-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-publish" }

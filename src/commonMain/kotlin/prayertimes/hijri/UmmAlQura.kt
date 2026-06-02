@@ -73,7 +73,9 @@ object UmmAlQura {
   /** Proleptic-ISO Gregorian date -> Umm al-Qura [HijriDate]. */
   fun fromGregorian(year: Int, month: Int, day: Int): HijriDate {
     val ld = LocalDate(year, month, day)
-    return fromEpochDay(ld.toEpochDays(), ld.dayOfWeek.isoDayNumber)
+    // kotlinx-datetime 0.7 changed toEpochDays() from Int to Long; epoch-day range
+    // fits comfortably in Int for all supported calendar dates.
+    return fromEpochDay(ld.toEpochDays().toInt(), ld.dayOfWeek.isoDayNumber)
   }
 
   /** Days since 1970-01-01 (proleptic ISO) -> Umm al-Qura [HijriDate]. */

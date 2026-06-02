@@ -1,5 +1,7 @@
 package prayertimes.prayertimes
 import kotlinx.datetime.*
+import kotlin.time.Clock
+import kotlin.time.Instant
 import prayertimes.model.TimeName
 
 data class PrayerTime<T : Any>(

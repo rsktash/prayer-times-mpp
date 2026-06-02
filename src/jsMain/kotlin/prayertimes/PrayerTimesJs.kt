@@ -3,7 +3,7 @@
 package prayertimes
 
 import kotlinx.datetime.FixedOffsetTimeZone
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant

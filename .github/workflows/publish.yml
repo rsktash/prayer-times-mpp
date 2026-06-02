@@ -1,8 +1,8 @@
 name: Publish
 
 # Publishes both artifacts to their public registries on a version tag:
-#   - Maven : uz.rsteam.rsktash:prayer-times → Maven Central (+ android/jvm/js/ios variants)
-#   - npm   : @rsktash/prayer-times          → npmjs.com (Kotlin/JS library)
+#   - Maven : io.github.rsktash:prayer-times → Maven Central (+ android/jvm/js/ios variants)
+#   - npm   : @rsktash/prayer-times          → npmjs.com (published with Bun)
 on:
   push:
     tags:
@@ -21,13 +21,11 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: "20"
-          registry-url: "https://registry.npmjs.org"
-          scope: "@rsktash"
+          bun-version: latest
 
       # Gate: compile + run tests across all targets before anything is published.
       # A broken tag fails here and never produces an artifact.
@@ -45,12 +43,14 @@ jobs:
       - name: Build Kotlin/JS library
         run: ./gradlew jsBrowserProductionLibraryDistribution --no-daemon
 
-      - name: Scope npm package name + publish to npmjs.com
+      - name: Scope npm package name + publish to npmjs.com with Bun
         working-directory: build/dist/js/productionLibrary
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          # Kotlin emits "name": "prayer-times"; scope it under @rsktash.
-          node -e "const p=require('./package.json'); p.name='@rsktash/prayer-times'; require('fs').writeFileSync('./package.json', JSON.stringify(p, null, 2));"
-          # --access public: scoped packages default to restricted; this makes the first publish public.
-          npm publish --access public
+          # Auth for the public npm registry — Bun reads .npmrc from the working dir.
+          echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > .npmrc
+          # Kotlin emits "name":"prayer-times"; scope it under @rsktash and mark it
+          # public (scoped packages default to restricted on the first publish).
+          bun -e "const p=await Bun.file('./package.json').json(); p.name='@rsktash/prayer-times'; p.publishConfig={access:'public'}; await Bun.write('./package.json', JSON.stringify(p,null,2));"
+          bun publish

@@ -1,6 +1,6 @@
 package prayertimes.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -17,5 +17,5 @@ fun Double.toRadians() = this / 180f * PI
 
 fun Instant.middleOfDay(timeZone: TimeZone): Instant {
   val lt = toLocalDateTime(timeZone)
-  return LocalDateTime(lt.year, lt.monthNumber, lt.dayOfMonth, 12, 0).toInstant(timeZone)
+  return LocalDateTime(lt.year, lt.month, lt.day, 12, 0).toInstant(timeZone)
 }
