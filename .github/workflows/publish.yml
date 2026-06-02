@@ -1,8 +1,8 @@
 name: Publish
 
-# Publishes both artifacts to GitHub Packages on a version tag:
-#   - Maven   : uz.rsteam.rsktash:prayer-times (+ android/jvm/js/ios variants)
-#   - npm     : @rsktash/prayer-times (Kotlin/JS library)
+# Publishes both artifacts to their public registries on a version tag:
+#   - Maven : uz.rsteam.rsktash:prayer-times → Maven Central (+ android/jvm/js/ios variants)
+#   - npm   : @rsktash/prayer-times          → npmjs.com (Kotlin/JS library)
 on:
   push:
     tags:
@@ -11,9 +11,10 @@ on:
 jobs:
   publish:
     runs-on: macos-14 # macOS runner so the iOS (Kotlin/Native) targets can build
+    # No `packages: write` — Maven goes to Maven Central and npm to npmjs.com,
+    # neither uses GitHub Packages. Checkout only needs read access.
     permissions:
       contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v4
 
@@ -33,11 +34,13 @@ jobs:
       - name: Build and test
         run: ./gradlew check --no-daemon
 
-      - name: Publish Maven artifacts to GitHub Packages
+      - name: Publish Maven artifacts to Maven Central
         env:
-          GPR_USER: ${{ github.actor }}
-          GPR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository --no-daemon
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./gradlew publishAndReleaseToMavenCentral --no-daemon
 
       - name: Build Kotlin/JS library
         run: ./gradlew jsBrowserProductionLibraryDistribution --no-daemon
