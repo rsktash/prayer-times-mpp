@@ -28,6 +28,11 @@ jobs:
           registry-url: "https://npm.pkg.github.com"
           scope: "@rsktash"
 
+      # Gate: compile + run tests across all targets before anything is published.
+      # A broken tag fails here and never produces an artifact.
+      - name: Build and test
+        run: ./gradlew check --no-daemon
+
       - name: Publish Maven artifacts to GitHub Packages
         env:
           GPR_USER: ${{ github.actor }}
