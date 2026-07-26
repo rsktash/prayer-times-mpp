@@ -51,6 +51,13 @@ kotlin {
         implementation(kotlin("test"))
       }
     }
+    val jsMain by getting {
+      dependencies {
+        // Do not bump to 2.24.0+: it requires @js-joda/core >=5.7.0, but
+        // kotlinx-datetime 0.8.0 pins 3.2.0; Yarn warns while npm consumers fail ERESOLVE.
+        implementation(npm("@js-joda/timezone", "2.23.0"))
+      }
+    }
   }
 }
 

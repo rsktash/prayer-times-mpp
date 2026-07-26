@@ -134,6 +134,7 @@ fun methodParamsPreset(name: String): MethodParamsJs = when (name.lowercase()) {
 /** Compute prayer times for a given date from a full config object. */
 @JsExport
 fun computePrayerTimes(config: PrayerTimeConfigJs, year: Int, month: Int, day: Int): PrayerTimesJs {
+  ensureTimeZoneDatabase()
   val tz = FixedOffsetTimeZone(UtcOffset(seconds = config.timeZoneOffsetSeconds))
   val date = LocalDateTime(year, month, day, 0, 0).toInstant(tz)
   val calc = PrayerTimeCalculator {
