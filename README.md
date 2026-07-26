@@ -5,54 +5,68 @@ shared across Android, JVM, iOS, and JS (browser + Node). Extracted from
 `mt-mpp/common/algorithm`; contains the prayer-times math, the astronomical routines
 it depends on, and a Hijri calendar (native/JVM only — see below).
 
-- **Group / artifact:** `uz.rsteam.rsktash:prayer-times`
+- **Group / artifact:** `io.github.rsktash:prayer-times`
 - **npm package:** `@rsktash/prayer-times`
 - **Targets:** `android`, `jvm`, `js(IR)` (browser + nodejs), `iosX64`, `iosArm64`, `iosSimulatorArm64`
 - **License:** MIT
 
 ## Distribution
 
-Both artifacts are published to **GitHub Packages** on a `v*` git tag (see
+Version tags publish the artifacts to **Maven Central** and **npmjs.com** (see
 `.github/workflows/publish.yml`).
-
-> **Heads-up — GitHub Packages requires auth even to _install_.** Both the Maven and
-> npm registries need a GitHub Personal Access Token (classic) with the `read:packages`
-> scope. There is no anonymous read.
 
 ### Consume the Maven artifact (Android / JVM / iOS)
 
-`settings.gradle.kts`:
+Add Maven Central to your repositories:
 
 ```kotlin
 dependencyResolutionManagement {
   repositories {
-    maven("https://maven.pkg.github.com/rsktash/prayer-times-mpp") {
-      credentials {
-        username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GPR_USER")
-        password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GPR_TOKEN")
-      }
-    }
+    mavenCentral()
   }
 }
 ```
 
-Then add `implementation("uz.rsteam.rsktash:prayer-times:0.1.0")`.
+Then add `implementation("io.github.rsktash:prayer-times:0.2.0")`.
 
 ### Consume the npm package (JS / Node / Bun)
 
-`.npmrc` (repo root):
+Install the package:
 
+```shell
+npm install @rsktash/prayer-times
 ```
-@rsktash:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+
+Use the zoned API so daylight-saving changes are resolved from an IANA time zone:
+
+```typescript
+import { prayertimes } from "@rsktash/prayer-times";
+
+const zoneId = "Asia/Tashkent";
+const config = new prayertimes.PrayerTimeConfigJsZoned(41.31, 69.24, zoneId);
+const times = prayertimes.computePrayerTimesZoned(config, 2026, 7, 26);
+
+const formatter = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: zoneId,
+});
+console.log(formatter.format(new Date(times.fajr)));
 ```
 
-Then `npm install @rsktash/prayer-times` (or `bun add`).
+The package carries `@js-joda/timezone` 2.23.0 transitively for named IANA zones. That version is
+pinned for compatibility with the `@js-joda/core` version used by kotlinx-datetime 0.8.0.
 
-> **JS export status:** the published JS package currently exposes no `@JsExport`ed
-> TypeScript surface — a thin JS facade over `PrayerTimeCalculator` (primitive in/out,
-> avoiding `kotlinx-datetime` types at the boundary) is still required before the npm
-> package is usable from TS. Tracked in the dhikr-d1x epic.
+### Deprecated fixed-offset JS API
+
+`PrayerTimeConfigJs` and `computePrayerTimes` accept a fixed UTC offset, cannot model
+daylight-saving transitions, and will be removed in 1.0:
+
+```typescript
+const config = new prayertimes.PrayerTimeConfigJs(41.31, 69.24, 5 * 60 * 60);
+const clockHours = prayertimes.computePrayerTimes(config, 2026, 7, 26);
+```
 
 ## Hijri on JS
 
