@@ -89,7 +89,6 @@ class ReferenceParityTest {
         latitude = row.latitude
         longitude = row.longitude
         countryCode = row.countryCode
-        timeZoneOffset = zone.offsetAt(date).totalSeconds
         asrJuristic = 2
         adjustHighLats = HighLatitudeMethod.None
       }
@@ -130,7 +129,6 @@ class ReferenceParityTest {
       latitude = 52.52
       longitude = 13.40
       countryCode = "DE"
-      timeZoneOffset = zone.offsetAt(january).totalSeconds
       asrJuristic = 2
       adjustHighLats = HighLatitudeMethod.None
     }
@@ -138,7 +136,6 @@ class ReferenceParityTest {
       latitude = 52.52
       longitude = 13.40
       countryCode = "DE"
-      timeZoneOffset = zone.offsetAt(july).totalSeconds
       asrJuristic = 2
       adjustHighLats = HighLatitudeMethod.None
     }
@@ -187,7 +184,6 @@ class ReferenceParityTest {
       latitude = row.latitude
       longitude = row.longitude
       countryCode = row.countryCode
-      timeZoneOffset = zone.offsetAt(LocalDate.parse(row.date).atStartOfDayIn(zone)).totalSeconds
       asrJuristic = 2
       adjustHighLats = HighLatitudeMethod.None
     }.calcPrayerTimes(LocalDate.parse(row.date).atStartOfDayIn(zone), zone)

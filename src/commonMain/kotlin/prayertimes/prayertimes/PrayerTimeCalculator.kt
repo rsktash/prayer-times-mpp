@@ -27,7 +27,6 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
   private var latitude: Double = config.latitude       // latitude
   private var longitude: Double = config.longitude       // longitude
-  private var timeZoneOffset: Int = config.timeZoneOffset       // time-zone
   // endregion
 
 

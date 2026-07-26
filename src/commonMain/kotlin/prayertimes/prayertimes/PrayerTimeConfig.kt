@@ -16,6 +16,5 @@ class PrayerTimeConfig {
     var ishaMinutes = 0.0
     var latitude: Double = 0.0
     var longitude: Double = 0.0
-    var timeZoneOffset: Int = 0
     var adjustHighLats: HighLatitudeMethod = HighLatitudeMethod.None
 }

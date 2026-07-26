@@ -139,7 +139,6 @@ fun computePrayerTimes(config: PrayerTimeConfigJs, year: Int, month: Int, day: I
   val calc = PrayerTimeCalculator {
     latitude = config.latitude
     longitude = config.longitude
-    timeZoneOffset = config.timeZoneOffsetSeconds
     asrJuristic = config.asrJuristic
     methodParams = config.methodParams.toCommon()
     adjustHighLats = highLatitude(config.highLatitudeMethod)

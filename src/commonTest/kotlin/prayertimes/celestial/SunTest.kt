@@ -17,7 +17,7 @@ class SunTest {
   }
   @Test fun altitudeNearZeroAtSunriseAndSunset() {
     val raw = PrayerTimeCalculator {
-      latitude = 41.31; longitude = 69.24; timeZoneOffset = 5 * 3600
+      latitude = 41.31; longitude = 69.24
       countryCode = "UZ"
       adjustHighLats = HighLatitudeMethod.None
     }.calcPrayerTimes(LocalDateTime(2024, 6, 1, 0, 0).toInstant(tz), tz)

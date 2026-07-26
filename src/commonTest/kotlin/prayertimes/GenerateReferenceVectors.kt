@@ -13,6 +13,7 @@ import prayertimes.prayertimes.convertToDate
 import kotlin.test.Ignore
 import kotlin.test.Test
 
+// This generated the frozen pre-cj5.5 wall-clock baseline; do not re-run it to refresh the fixture.
 class GenerateReferenceVectors {
   @Ignore
   @Test
@@ -38,7 +39,6 @@ class GenerateReferenceVectors {
           latitude = place.latitude
           longitude = place.longitude
           countryCode = place.countryCode
-          timeZoneOffset = zone.offsetAt(dayStart).totalSeconds
           asrJuristic = 2
           adjustHighLats = HighLatitudeMethod.None
         }
