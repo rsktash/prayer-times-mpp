@@ -25,6 +25,24 @@ class PrayerTimesJsTest {
     asrJuristic = 2
   }
 
+  @Test
+  fun deprecatedOffsetApiWarnsOnlyOnce() {
+    val warnings = mutableListOf<String>()
+    val originalWarn = js("console.warn")
+    js("console").warn = { message: Any? -> warnings += message.toString() }
+
+    try {
+      computePrayerTimes(tashkentConfig(), 2024, 6, 1)
+      computePrayerTimes(tashkentConfig(), 2024, 6, 2)
+    } finally {
+      js("console").warn = originalWarn
+    }
+
+    assertEquals(1, warnings.size)
+    assertTrue(warnings.single().contains("PrayerTimeConfigJsZoned"))
+    assertTrue(warnings.single().contains("cannot express daylight saving"))
+  }
+
   private fun assertGolden(t: PrayerTimesJs) {
     assertEquals(2.79453946196319, t.fajr, tol, "fajr")
     assertEquals(12.433710509572768, t.dhuhr, tol, "dhuhr")

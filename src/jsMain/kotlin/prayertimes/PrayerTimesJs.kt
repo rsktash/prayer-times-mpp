@@ -20,6 +20,7 @@ import prayertimes.celestial.sunPosition as sunPositionCore
 import prayertimes.celestial.usableBodies as usableBodiesCore
 import kotlin.js.ExperimentalJsExport
 import kotlin.js.JsExport
+import kotlin.js.console
 
 /**
  * TypeScript-facing facade for the prayer-times math. Kotlin/JS only exports `@JsExport`
@@ -28,7 +29,10 @@ import kotlin.js.JsExport
  * native API directly.
  */
 
-/** Prayer times as hours-of-day (0.0..24.0) in the requested UTC offset. */
+/**
+ * Prayer times as hours-of-day (0.0..24.0) in the requested fixed UTC offset, which cannot
+ * express daylight-saving changes.
+ */
 @JsExport
 class PrayerTimesJs(
   val fajr: Double,
@@ -63,6 +67,8 @@ class MethodParamsJs(
  * with the required geo/time fields, then set only the optional properties you need.
  *
  * @param timeZoneOffsetSeconds offset east of UTC, in seconds (e.g. GMT+5 = 18000).
+ * @deprecated Removed in 1.0. A fixed UTC offset cannot express daylight saving; use
+ * [PrayerTimeConfigJsZoned] with an IANA zone id.
  */
 @JsExport
 class PrayerTimeConfigJs(
@@ -181,9 +187,28 @@ fun methodParamsPreset(name: String): MethodParamsJs = when (name.lowercase()) {
   else -> MethodParams.Default
 }.toJs()
 
-/** Compute prayer times for a given date from a full config object. */
+private var deprecationWarned = false
+
+private fun warnOffsetApiDeprecated() {
+  if (deprecationWarned) return
+  deprecationWarned = true
+  console.warn(
+    "@rsktash/prayer-times: PrayerTimeConfigJs takes a fixed UTC offset, which cannot express " +
+      "daylight saving. Use PrayerTimeConfigJsZoned with an IANA zone id. Removed in 1.0.",
+  )
+}
+
+/**
+ * Compute prayer times for a given date from a full config object.
+ *
+ * @deprecated Removed in 1.0. This renders hours in a fixed UTC offset, which cannot express
+ * daylight saving; use [computePrayerTimesZoned] with [PrayerTimeConfigJsZoned]. The legacy
+ * fixed-offset path deliberately transforms raw UT hours arithmetically instead of using the
+ * instant pipeline, which rounds to whole minutes.
+ */
 @JsExport
 fun computePrayerTimes(config: PrayerTimeConfigJs, year: Int, month: Int, day: Int): PrayerTimesJs {
+  warnOffsetApiDeprecated()
   ensureTimeZoneDatabase()
   val tz = FixedOffsetTimeZone(UtcOffset(seconds = config.timeZoneOffsetSeconds))
   val date = LocalDateTime(year, month, day, 0, 0).toInstant(tz)
@@ -202,7 +227,21 @@ fun computePrayerTimes(config: PrayerTimeConfigJs, year: Int, month: Int, day: I
     ishaMinutes = config.ishaMinutes
   }
   val t = calc.calcPrayerTimes(date, tz)
-  return PrayerTimesJs(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha, t.tahajjud)
+  val offsetHours = config.timeZoneOffsetSeconds / 3600.0
+  // This legacy path deliberately avoids the instant pipeline because it rounds to whole minutes.
+  // Wrapping is correct for hours-of-day (including tahajjud ~2.08 after midnight); cj5.14 instead
+  // incorrectly wrapped an instant's date.
+  fun legacyHours(rawUtHours: Double): Double =
+    PrayerTimeCalculator.fixHour(rawUtHours + offsetHours)
+  return PrayerTimesJs(
+    legacyHours(t.fajr),
+    legacyHours(t.sunrise),
+    legacyHours(t.dhuhr),
+    legacyHours(t.asr),
+    legacyHours(t.maghrib),
+    legacyHours(t.isha),
+    legacyHours(t.tahajjud),
+  )
 }
 
 /** Compute prayer instants for a local date in an IANA time zone. */
