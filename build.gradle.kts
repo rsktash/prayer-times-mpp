@@ -67,7 +67,11 @@ mavenPublishing {
   publishToMavenCentral(automaticRelease = true)
   signAllPublications()
 
-  coordinates("io.github.rsktash", "prayer-times", "0.1.0")
+  // The version MUST come from the `version` property above — never a literal here. A hardcoded
+  // third argument silently overrides it, so the build publishes the OLD version while every other
+  // signal (CHANGELOG, README, git tag) says the new one. That is exactly how the v0.2.0 tag failed
+  // Central validation with "pkg:maven/io.github.rsktash/prayer-times@0.1.0 already exists".
+  coordinates("io.github.rsktash", "prayer-times", version.toString())
 
   pom {
     name.set("prayer-times")
