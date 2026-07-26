@@ -1,14 +1,7 @@
 package prayertimes.prayertimes
 
-import prayertimes.model.TimeUtils
 import prayertimes.model.TimeName
-import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
-
-fun TimeZone.offset() =
-  offsetAt(Clock.System.now()).totalSeconds.toDouble() / TimeUtils.HOUR_SECONDS
 
 val Instant.Companion.year2100: Instant get() = fromEpochMilliseconds(4102444800000L)
 

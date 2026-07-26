@@ -4,7 +4,6 @@ import kotlinx.datetime.*
 import prayertimes.celestial.SolarPosition
 import prayertimes.model.*
 import kotlin.math.*
-import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -329,9 +328,6 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
   companion object {
 
-    val gmtOffset: Double = TimeZone.currentSystemDefault()
-      .offsetAt(Clock.System.now()).totalSeconds.toDouble() / TimeUtils.HOUR_SECONDS
-
     fun getStartYear(sex: Int): Int {
       val years = intArrayOf(12, 9)
       return years[sex]
@@ -357,7 +353,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
     private fun calcJulianDate(
       instant: Instant,
-      tz: TimeZone = TimeZone.currentSystemDefault(),
+      tz: TimeZone,
     ): Double {
       val dateTime = instant.toLocalDateTime(tz)
       var year = dateTime.year
@@ -373,7 +369,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
       val minute = dateTime.minute
       val second = dateTime.second
 
-      val offset = tz.offset()
+      val offset = tz.offsetAt(instant).totalSeconds.toDouble() / TimeUtils.HOUR_SECONDS
       val d = day + (hour - offset + (minute + second / 60.0) / 60.0) / 24.0
       val jd = floor(365.25 * (year + 4716.0)) + floor(30.6001 * (month + 1)) + d - 1524.5
       val a = floor(year / 100.0)
@@ -485,9 +481,9 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
 
 @OptIn(ExperimentalTime::class)
-fun RawPrayerTimes.convertToDate(): PrayerTimes {
+fun RawPrayerTimes.convertToDate(timeZone: TimeZone): PrayerTimes {
 
-  val prayerTimes = PrayerTimes()
+  val prayerTimes = PrayerTimes(timeZone = timeZone)
 
   val dTimesArray = this.toList()
   val iTimesArray = prayerTimes.toList()

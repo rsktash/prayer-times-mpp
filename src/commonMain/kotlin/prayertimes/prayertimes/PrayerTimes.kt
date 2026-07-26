@@ -58,7 +58,7 @@ sealed interface PrayerTimesDate:  IPrayerTimes<Instant>{
 }
 
 data class PrayerTimes(
-    override val timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    override val timeZone: TimeZone,
     override var date: Instant = Clock.System.now(),
     override var fajr: Instant = date,
     override var sunrise: Instant = date,
