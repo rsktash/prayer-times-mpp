@@ -4,6 +4,7 @@ import kotlinx.datetime.*
 import prayertimes.celestial.SolarPosition
 import prayertimes.model.*
 import kotlin.math.*
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -162,8 +163,9 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
   // adjust times in a prayer time array
   private fun adjustTimes(dataInfo: DateAndJulian, times: RawPrayerTimes): RawPrayerTimes {
 
-    // add timezone shift
-    val tzShift = timeZoneOffset.toDouble() / TimeUtils.HOUR_SECONDS - longitude / 15
+    // The zone is not an input to the astronomy. What the sun does depends on the date and the
+    // meridian; what a clock reads depends on the zone, and that belongs at rendering (prayertimes-cj5).
+    val tzShift = -longitude / 15
     times.fajr += tzShift
     times.sunrise += tzShift
     times.duha += tzShift
@@ -482,29 +484,30 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
 @OptIn(ExperimentalTime::class)
 fun RawPrayerTimes.convertToDate(timeZone: TimeZone): PrayerTimes {
-
   val prayerTimes = PrayerTimes(timeZone = timeZone)
+  val localDate = this.date.toLocalDateTime(timeZone).date
+  val utcDayStart = localDate.atStartOfDayIn(TimeZone.UTC)
 
   val dTimesArray = this.toList()
   val iTimesArray = prayerTimes.toList()
-  val date = this.date
 
-  for (i in 1..dTimesArray.size) {
-    val doubleTime = dTimesArray[i - 1]
-    val instantTime = iTimesArray[i - 1]
-    if (doubleTime.time.isNaN())
-      instantTime.time = Instant.fromEpochMilliseconds(date.toEpochMilliseconds())
-    else {
-      val day = if (doubleTime.time > 24) 1 else 0
-      doubleTime.time =
-        PrayerTimeCalculator.fixHour(doubleTime.time + 0.5 / 60)  // add 0.5 minutes to round
-      val hours = floor(doubleTime.time).toInt()
-      val minutes = floor((doubleTime.time - hours) * 60).toInt()
-
-      val dTime = date.toLocalDateTime(prayerTimes.timeZone)
-      val nTime = dTime.date.plus(day, DateTimeUnit.DAY)
-      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.day, hours, minutes)
-      instantTime.time = newTime.toInstant(prayerTimes.timeZone)
+  for (i in dTimesArray.indices) {
+    val doubleTime = dTimesArray[i]
+    val instantTime = iTimesArray[i]
+    instantTime.time = if (doubleTime.time.isNaN()) {
+      this.date
+    } else {
+      // Round to the minute exactly as the wall-clock path did (+0.5 min, then truncate),
+      // without wrapping into [0,24).
+      val minutes = floor((doubleTime.time + 0.5 / 60) * 60).toLong()
+      val roundedInstant = utcDayStart.plus(minutes.minutes)
+      val dateBeforeRounding =
+        utcDayStart.plus(floor(doubleTime.time * 60).toLong().minutes).toLocalDateTime(timeZone).date
+      if (dateBeforeRounding == localDate && roundedInstant.toLocalDateTime(timeZone).date > localDate) {
+        utcDayStart.plus((minutes - 24 * 60).minutes)
+      } else {
+        roundedInstant
+      }
     }
   }
 
@@ -514,9 +517,9 @@ fun RawPrayerTimes.convertToDate(timeZone: TimeZone): PrayerTimes {
 
 @OptIn(ExperimentalTime::class)
 fun RawPrayerTimes.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes {
-
   val date = this.date
   val localDate = date.toLocalDateTime(timeZone)
+  val utcDayStart = localDate.date.atStartOfDayIn(TimeZone.UTC)
   val prayerTimes = LocalPrayerTimes(
     date = date,
     fajr = localDate,
@@ -533,22 +536,25 @@ fun RawPrayerTimes.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes 
   val dTimesArray = this.toList()
   val iTimesArray = prayerTimes.toList()
 
-  for (i in 1..dTimesArray.size) {
-    val doubleTime = dTimesArray[i - 1]
-    val instantTime = iTimesArray[i - 1]
-    if (doubleTime.time.isNaN())
-      instantTime.time = date.toLocalDateTime(timeZone)
-    else {
-      val day = if (doubleTime.time > 24) 1 else 0
-      doubleTime.time =
-        PrayerTimeCalculator.fixHour(doubleTime.time + 0.5 / 60)  // add 0.5 minutes to round
-      val hours = floor(doubleTime.time).toInt()
-      val minutes = floor((doubleTime.time - hours) * 60).toInt()
-
-      val dTime = date.toLocalDateTime(timeZone)
-      val nTime = dTime.date.plus(day, DateTimeUnit.DAY)
-      val newTime = LocalDateTime(nTime.year, nTime.month, nTime.day, hours, minutes)
-      instantTime.time = newTime
+  for (i in dTimesArray.indices) {
+    val doubleTime = dTimesArray[i]
+    val instantTime = iTimesArray[i]
+    instantTime.time = if (doubleTime.time.isNaN()) {
+      date.toLocalDateTime(timeZone)
+    } else {
+      val minutes = floor((doubleTime.time + 0.5 / 60) * 60).toLong()
+      val roundedInstant = utcDayStart.plus(minutes.minutes)
+      val dateBeforeRounding =
+        utcDayStart.plus(floor(doubleTime.time * 60).toLong().minutes).toLocalDateTime(timeZone).date
+      val instant = if (
+        dateBeforeRounding == localDate.date &&
+        roundedInstant.toLocalDateTime(timeZone).date > localDate.date
+      ) {
+        utcDayStart.plus((minutes - 24 * 60).minutes)
+      } else {
+        roundedInstant
+      }
+      instant.toLocalDateTime(timeZone)
     }
   }
 
