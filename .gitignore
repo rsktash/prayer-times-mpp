@@ -6,6 +6,14 @@ build/
 # Local machine config (Android SDK path) — never commit
 local.properties
 
+# bd (beads) tracker: .bd/config holds the DSN, .env holds BD_DB_PASSWORD — never commit
+.bd
+.env
+
+# Machine-local symlink to the operator's rules (~/.claude/CLAUDE.md), read by codex.
+# Absolute path — meaningless on any other machine, so it stays out of the repo.
+AGENTS.md
+
 # IDE
 .idea/
 *.iml
