@@ -1,7 +1,14 @@
 package prayertimes
 
+import kotlinx.datetime.FixedOffsetTimeZone
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.toInstant
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.hours
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -52,5 +59,65 @@ class PrayerTimesJsTest {
     val b = computePrayerTimes(isna, 2024, 6, 1)
     // ISNA fajr is a 15° angle vs default 18° — the params must actually drive the math.
     assertTrue(kotlin.math.abs(a.fajr - b.fajr) > tol, "ISNA fajr should differ from default")
+  }
+
+  @Test
+  fun zonedApiDiffersFromOffsetApiAcrossACairoTransition() {
+    // Cairo falls back at 2026-10-29T21:00Z, from UTC+3 to UTC+2.
+    val result = computePrayerTimesZoned(
+      PrayerTimeConfigJsZoned(30.04, 31.24, "Africa/Cairo"),
+      2026,
+      10,
+      29,
+    )
+    val offsetSeconds = 3 * 3600
+    val offsetBased = computePrayerTimes(
+      PrayerTimeConfigJs(30.04, 31.24, offsetSeconds),
+      2026,
+      10,
+      29,
+    )
+    val offsetBasedIshaMillis = (
+      LocalDateTime(2026, 10, 29, 0, 0)
+        .toInstant(FixedOffsetTimeZone(UtcOffset(seconds = offsetSeconds))) +
+        offsetBased.isha.hours
+      ).toEpochMilliseconds().toDouble()
+
+    assertTrue(
+      abs(result.isha - offsetBasedIshaMillis) > 60_000.0,
+      "Isha must reflect Cairo's changing offset",
+    )
+  }
+
+  @Test
+  fun zonedPathMatchesTashkentGoldenVector() {
+    val result = computePrayerTimesZoned(
+      PrayerTimeConfigJsZoned(41.31, 69.24, "Asia/Tashkent").apply {
+        countryCode = "UZ"
+      },
+      2026,
+      6,
+      1,
+    )
+
+    assertEquals(1_780_264_080_000.0, result.fajr, "fajr")
+    assertEquals(1_780_271_520_000.0, result.sunrise, "sunrise")
+    assertEquals(1_780_278_360_000.0, result.duha, "duha")
+    assertEquals(1_780_298_760_000.0, result.dhuhr, "dhuhr")
+    assertEquals(1_780_317_180_000.0, result.asr, "asr")
+    assertEquals(1_780_325_400_000.0, result.sunset, "sunset")
+    assertEquals(1_780_325_400_000.0, result.maghrib, "maghrib")
+    assertEquals(1_780_331_340_000.0, result.isha, "isha")
+    assertEquals(1_780_344_120_000.0, result.tahajjud, "tahajjud")
+  }
+
+  @Test
+  fun zonedApiRejectsAnInvalidZoneId() {
+    val badId = "Nope/Nope"
+    val error = assertFailsWith<IllegalArgumentException> {
+      computePrayerTimesZoned(PrayerTimeConfigJsZoned(0.0, 0.0, badId), 2026, 1, 1)
+    }
+
+    assertTrue(error.message.orEmpty().contains(badId), "error must name the invalid zone id")
   }
 }

@@ -5,6 +5,7 @@ package prayertimes
 import kotlinx.datetime.FixedOffsetTimeZone
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
 import prayertimes.model.HighLatitudeMethod
@@ -12,6 +13,7 @@ import prayertimes.hijri.UmmAlQura
 import prayertimes.prayertimes.CalcMethod
 import prayertimes.prayertimes.MethodParams
 import prayertimes.prayertimes.PrayerTimeCalculator
+import prayertimes.prayertimes.convertToDate
 import prayertimes.celestial.moonPosition as moonPositionCore
 import prayertimes.celestial.qiblaBearing as qiblaBearingCore
 import prayertimes.celestial.sunPosition as sunPositionCore
@@ -67,6 +69,54 @@ class PrayerTimeConfigJs(
   var latitude: Double,
   var longitude: Double,
   var timeZoneOffsetSeconds: Int,
+) {
+  /** Calculation method — from [methodParamsPreset] or built directly. Defaults to "default". */
+  var methodParams: MethodParamsJs = MethodParams.Default.toJs()
+
+  /** Asr juristic method: 1 = Shafi'i (standard), 2 = Hanafi. */
+  var asrJuristic: Int = 2
+
+  /**
+   * High-latitude twilight adjustment, one of (case-insensitive): "none", "nearestLatitude",
+   * "meccaTime", "midnight", "oneThird", "oneSeventh", "angleBased". Unknown -> "none".
+   */
+  var highLatitudeMethod: String = "none"
+
+  /** ISO country code; used only for the high-latitude fallback. */
+  var countryCode: String? = null
+
+  // Per-prayer fine adjustments, in minutes.
+  var fajrMinutes: Double = 0.0
+  var sunriseMinutes: Double = 0.0
+  var dhuhrMinutes: Double = 0.0
+  var asrMinutes: Double = 0.0
+  var maghribMinutes: Double = 0.0
+  var ishaMinutes: Double = 0.0
+}
+
+/** Prayer times as epoch milliseconds (UTC). Format with Intl/Temporal in the requested zone. */
+@JsExport
+class PrayerTimesJsInstants(
+  val fajr: Double,
+  val sunrise: Double,
+  val duha: Double,
+  val dhuhr: Double,
+  val asr: Double,
+  val sunset: Double,
+  val maghrib: Double,
+  val isha: Double,
+  val tahajjud: Double,
+)
+
+/**
+ * Calculation config keyed by an IANA zone id ("Africa/Cairo"), which — unlike a fixed offset —
+ * can express a zone whose offset changes during the year.
+ */
+@JsExport
+class PrayerTimeConfigJsZoned(
+  var latitude: Double,
+  var longitude: Double,
+  var zoneId: String,
 ) {
   /** Calculation method — from [methodParamsPreset] or built directly. Defaults to "default". */
   var methodParams: MethodParamsJs = MethodParams.Default.toJs()
@@ -153,6 +203,47 @@ fun computePrayerTimes(config: PrayerTimeConfigJs, year: Int, month: Int, day: I
   }
   val t = calc.calcPrayerTimes(date, tz)
   return PrayerTimesJs(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha, t.tahajjud)
+}
+
+/** Compute prayer instants for a local date in an IANA time zone. */
+@JsExport
+fun computePrayerTimesZoned(
+  config: PrayerTimeConfigJsZoned,
+  year: Int,
+  month: Int,
+  day: Int,
+): PrayerTimesJsInstants {
+  ensureTimeZoneDatabase()
+  val tz = runCatching { TimeZone.of(config.zoneId) }.getOrElse {
+    throw IllegalArgumentException("Unknown IANA time zone id: '${config.zoneId}'")
+  }
+  val date = LocalDateTime(year, month, day, 0, 0).toInstant(tz)
+  val calc = PrayerTimeCalculator {
+    latitude = config.latitude
+    longitude = config.longitude
+    asrJuristic = config.asrJuristic
+    methodParams = config.methodParams.toCommon()
+    adjustHighLats = highLatitude(config.highLatitudeMethod)
+    countryCode = config.countryCode
+    fajrMinutes = config.fajrMinutes
+    sunriseMinutes = config.sunriseMinutes
+    dhuhrMinutes = config.dhuhrMinutes
+    asrMinutes = config.asrMinutes
+    maghribMinutes = config.maghribMinutes
+    ishaMinutes = config.ishaMinutes
+  }
+  val t = calc.calcPrayerTimes(date, tz).convertToDate(tz)
+  return PrayerTimesJsInstants(
+    t.fajr.toEpochMilliseconds().toDouble(),
+    t.sunrise.toEpochMilliseconds().toDouble(),
+    t.duha.toEpochMilliseconds().toDouble(),
+    t.dhuhr.toEpochMilliseconds().toDouble(),
+    t.asr.toEpochMilliseconds().toDouble(),
+    t.sunset.toEpochMilliseconds().toDouble(),
+    t.maghrib.toEpochMilliseconds().toDouble(),
+    t.isha.toEpochMilliseconds().toDouble(),
+    t.tahajjud.toEpochMilliseconds().toDouble(),
+  )
 }
 
 /** A Hijri (Umm al-Qura) date; [dayOfWeek] is ISO (1 = Monday .. 7 = Sunday). */
