@@ -49,6 +49,15 @@ jobs:
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          # Fail fast on a missing or empty token. Without this Bun writes an .npmrc with an
+          # empty _authToken, decides it is unauthenticated, and falls back to INTERACTIVE
+          # browser login — which on a runner just prints a URL, waits, and dies five minutes
+          # later with a misleading "does not exist in this registry". That is exactly how the
+          # v0.2.0 npm publish failed on 2026-07-26 after the token expired.
+          if [ -z "${NPM_TOKEN}" ]; then
+            echo "::error::NPM_TOKEN secret is empty or unset — rotate it in repo settings." >&2
+            exit 1
+          fi
           # Auth for the public npm registry — Bun reads .npmrc from the working dir.
           echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > .npmrc
           # Kotlin emits "name":"prayer-times"; scope it under @rsktash and mark it
