@@ -1,13 +1,13 @@
 [versions]
 # Aligned with the consumer (dhikr-mpp/kmp-ui) so the published klibs and the
 # transitive kotlinx versions resolve without conflict.
-kotlin = "2.3.21"
-agp = "9.0.0"
-android-compileSdk = "36"
+kotlin = "2.4.0"
+agp = "9.3.1"
+android-compileSdk = "37"
 # minSdk stays 24 (below the consumer's 26) so the library supports a wider range.
 android-minSdk = "24"
-kotlinx-datetime = "0.7.1"
-kotlinx-serialization = "1.10.0"
+kotlinx-datetime = "0.8.0"
+kotlinx-serialization = "1.11.0"
 # 0.36.0 — first vanniktech release for Gradle 9 (min JDK 17). Central Portal default.
 vanniktech-publish = "0.36.0"
 
