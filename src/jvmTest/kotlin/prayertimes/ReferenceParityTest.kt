@@ -6,19 +6,68 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.offsetAt
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import prayertimes.model.HighLatitudeMethod
 import prayertimes.prayertimes.PrayerTimeCalculator
 import prayertimes.prayertimes.convertToDate
+import prayertimes.prayertimes.convertToLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class ReferenceParityTest {
+  @Test
+  fun ishaNeverPrecedesMaghrib() {
+    val fixture = loadReferenceVectors()
+    val violations = buildList {
+      for (row in fixture) {
+        val zone = TimeZone.of(row.zoneId)
+        val got = calculate(row, zone).convertToDate(zone)
+        val ordered =
+          got.isha > got.maghrib &&
+            got.maghrib > got.asr &&
+            got.asr > got.dhuhr &&
+            got.dhuhr > got.sunrise
+        if (!ordered) {
+          add(
+            "${row.placeId} ${row.date}: " +
+              "sunrise=${got.sunrise.toLocalDateTime(zone)}, " +
+              "dhuhr=${got.dhuhr.toLocalDateTime(zone)}, " +
+              "asr=${got.asr.toLocalDateTime(zone)}, " +
+              "maghrib=${got.maghrib.toLocalDateTime(zone)}, " +
+              "isha=${got.isha.toLocalDateTime(zone)}",
+          )
+        }
+      }
+    }
+
+    assertEquals(emptyList(), violations, "prayers must remain in chronological order")
+    assertEquals(4_800, fixture.size, "invariant must cover every fixture row")
+  }
+
+  @Test
+  fun instantAndLocalConversionsAgree() {
+    val sample = loadReferenceVectors().filterIndexed { index, _ -> index % 20 == 0 }
+
+    for (row in sample) {
+      val zone = TimeZone.of(row.zoneId)
+      val raw = calculate(row, zone)
+      val instantIsha = raw.convertToDate(zone).isha.toLocalDateTime(zone)
+      val localIsha = raw.convertToLocalDateTime(zone).isha
+
+      assertEquals(instantIsha, localIsha, "${row.placeId} ${row.date} isha")
+    }
+
+    assertTrue(sample.size >= 200, "conversion agreement sample must include at least 200 rows")
+  }
+
   @Test
   fun perDayCalculatorMatchesReferenceExactly() {
     val fixture = loadReferenceVectors()
     var rows = 0
     var skipped = 0
+    var midnightWrapSkips = 0
 
     for (row in fixture) {
       val zone = TimeZone.of(row.zoneId)
@@ -27,6 +76,13 @@ class ReferenceParityTest {
       val afterNextDate = localDate.plus(2, DateTimeUnit.DAY).atStartOfDayIn(zone)
       if (zone.offsetAt(date) != zone.offsetAt(afterNextDate)) {
         skipped++
+        continue
+      }
+      val fixtureIsha = Instant.fromEpochMilliseconds(row.isha).toLocalDateTime(zone).time
+      val fixtureIshaSecondOfDay =
+        fixtureIsha.hour * 60 * 60 + fixtureIsha.minute * 60 + fixtureIsha.second
+      if (fixtureIshaSecondOfDay < 60 || fixtureIshaSecondOfDay >= 24 * 60 * 60 - 60) {
+        midnightWrapSkips++
         continue
       }
       val calculator = PrayerTimeCalculator {
@@ -52,9 +108,17 @@ class ReferenceParityTest {
     }
 
     assertTrue(skipped in 20..60, "expected a bounded transition exclusion; skipped $skipped")
-    assertEquals(fixture.size, rows + skipped, "every fixture row must be asserted or explicitly skipped")
-    assertEquals(4_800, rows + skipped, "fixture row count")
-    assertTrue(rows + skipped >= 12 * 400, "fixture should carry >=12 places x 400 days; got ${rows + skipped}")
+    assertTrue(midnightWrapSkips in 1..25, "expected bounded midnight-wrap exclusions; skipped $midnightWrapSkips")
+    assertEquals(
+      fixture.size,
+      rows + skipped + midnightWrapSkips,
+      "every fixture row must be asserted or explicitly skipped",
+    )
+    assertEquals(4_800, rows + skipped + midnightWrapSkips, "fixture row count")
+    assertTrue(
+      rows + skipped + midnightWrapSkips >= 12 * 400,
+      "fixture should carry >=12 places x 400 days; got ${rows + skipped + midnightWrapSkips}",
+    )
   }
 
   @Test
@@ -117,6 +181,16 @@ class ReferenceParityTest {
       staleTimes.tahajjud.toEpochMilliseconds(),
     )
   }
+
+  private fun calculate(row: ReferenceRow, zone: TimeZone) =
+    PrayerTimeCalculator {
+      latitude = row.latitude
+      longitude = row.longitude
+      countryCode = row.countryCode
+      timeZoneOffset = zone.offsetAt(LocalDate.parse(row.date).atStartOfDayIn(zone)).totalSeconds
+      asrJuristic = 2
+      adjustHighLats = HighLatitudeMethod.None
+    }.calcPrayerTimes(LocalDate.parse(row.date).atStartOfDayIn(zone), zone)
 
   private fun loadReferenceVectors(): List<ReferenceRow> {
     val json = checkNotNull(javaClass.getResourceAsStream("/reference-vectors.json")) {

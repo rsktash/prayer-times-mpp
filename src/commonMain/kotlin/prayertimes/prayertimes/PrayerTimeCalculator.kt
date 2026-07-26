@@ -500,14 +500,7 @@ fun RawPrayerTimes.convertToDate(timeZone: TimeZone): PrayerTimes {
       // Round to the minute exactly as the wall-clock path did (+0.5 min, then truncate),
       // without wrapping into [0,24).
       val minutes = floor((doubleTime.time + 0.5 / 60) * 60).toLong()
-      val roundedInstant = utcDayStart.plus(minutes.minutes)
-      val dateBeforeRounding =
-        utcDayStart.plus(floor(doubleTime.time * 60).toLong().minutes).toLocalDateTime(timeZone).date
-      if (dateBeforeRounding == localDate && roundedInstant.toLocalDateTime(timeZone).date > localDate) {
-        utcDayStart.plus((minutes - 24 * 60).minutes)
-      } else {
-        roundedInstant
-      }
+      utcDayStart.plus(minutes.minutes)
     }
   }
 
@@ -543,18 +536,7 @@ fun RawPrayerTimes.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes 
       date.toLocalDateTime(timeZone)
     } else {
       val minutes = floor((doubleTime.time + 0.5 / 60) * 60).toLong()
-      val roundedInstant = utcDayStart.plus(minutes.minutes)
-      val dateBeforeRounding =
-        utcDayStart.plus(floor(doubleTime.time * 60).toLong().minutes).toLocalDateTime(timeZone).date
-      val instant = if (
-        dateBeforeRounding == localDate.date &&
-        roundedInstant.toLocalDateTime(timeZone).date > localDate.date
-      ) {
-        utcDayStart.plus((minutes - 24 * 60).minutes)
-      } else {
-        roundedInstant
-      }
-      instant.toLocalDateTime(timeZone)
+      utcDayStart.plus(minutes.minutes).toLocalDateTime(timeZone)
     }
   }
 
