@@ -2,10 +2,12 @@ package prayertimes
 
 import kotlinx.datetime.FixedOffsetTimeZone
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
-import kotlin.math.abs
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -62,31 +64,51 @@ class PrayerTimesJsTest {
   }
 
   @Test
-  fun zonedApiDiffersFromOffsetApiAcrossACairoTransition() {
-    // Cairo falls back at 2026-10-29T21:00Z, from UTC+3 to UTC+2.
-    val result = computePrayerTimesZoned(
-      PrayerTimeConfigJsZoned(30.04, 31.24, "Africa/Cairo"),
-      2026,
-      10,
-      29,
+  fun zonedApiRendersCairoIshaWithThePostTransitionOffset() {
+    /*
+     * Prayer instants are zone-independent by design; the zone affects rendering
+     * and calendar-day selection only. Cairo falls back at 2026-10-29T21:00Z,
+     * from UTC+3 to UTC+2, so this Isha instant is after the boundary and renders
+     * one hour earlier in Africa/Cairo than under the stale fixed +3 offset.
+     */
+    val cairoIsha = Instant.fromEpochMilliseconds(
+      computePrayerTimesZoned(
+        PrayerTimeConfigJsZoned(30.04, 31.24, "Africa/Cairo"),
+        2026,
+        10,
+        30,
+      ).isha.toLong(),
     )
-    val offsetSeconds = 3 * 3600
-    val offsetBased = computePrayerTimes(
-      PrayerTimeConfigJs(30.04, 31.24, offsetSeconds),
-      2026,
-      10,
-      29,
+    val cairoLocal = cairoIsha.toLocalDateTime(TimeZone.of("Africa/Cairo"))
+    val fixedPlusThreeLocal = cairoIsha.toLocalDateTime(
+      FixedOffsetTimeZone(UtcOffset(seconds = 3 * 3600)),
     )
-    val offsetBasedIshaMillis = (
-      LocalDateTime(2026, 10, 29, 0, 0)
-        .toInstant(FixedOffsetTimeZone(UtcOffset(seconds = offsetSeconds))) +
-        offsetBased.isha.hours
-      ).toEpochMilliseconds().toDouble()
 
-    assertTrue(
-      abs(result.isha - offsetBasedIshaMillis) > 60_000.0,
-      "Isha must reflect Cairo's changing offset",
+    assertEquals(Instant.parse("2026-10-30T16:16:00Z"), cairoIsha)
+    assertEquals(LocalDateTime(2026, 10, 30, 18, 16), cairoLocal)
+    assertEquals(LocalDateTime(2026, 10, 30, 19, 16), fixedPlusThreeLocal)
+    assertEquals(
+      1.hours,
+      fixedPlusThreeLocal.toInstant(TimeZone.UTC) - cairoLocal.toInstant(TimeZone.UTC),
+      "fixed +3 must render the same instant one wall-clock hour later",
     )
+
+    val tashkentIsha = Instant.fromEpochMilliseconds(
+      computePrayerTimesZoned(
+        PrayerTimeConfigJsZoned(41.31, 69.24, "Asia/Tashkent"),
+        2026,
+        10,
+        30,
+      ).isha.toLong(),
+    )
+    val tashkentLocal = tashkentIsha.toLocalDateTime(TimeZone.of("Asia/Tashkent"))
+    val fixedPlusFiveLocal = tashkentIsha.toLocalDateTime(
+      FixedOffsetTimeZone(UtcOffset(seconds = 5 * 3600)),
+    )
+
+    assertEquals(Instant.parse("2026-10-30T13:38:00Z"), tashkentIsha)
+    assertEquals(LocalDateTime(2026, 10, 30, 18, 38), tashkentLocal)
+    assertEquals(tashkentLocal, fixedPlusFiveLocal, "Tashkent must have no rendering difference")
   }
 
   @Test
