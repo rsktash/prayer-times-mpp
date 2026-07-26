@@ -38,7 +38,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
   fun calcPrayerTimes(
     date: Instant,
     timeZone: TimeZone,
-  ): RawPrayerTimes {
+  ): UtPrayerHours {
     val middleOfDay = date.middleOfDay(timeZone)
     val dataAndJulian = DateAndJulian(
       date = middleOfDay,
@@ -121,7 +121,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
   //region Compute Prayer Times
 
   // compute prayer times at given julian timestamp
-  private fun computeTimes(dataAndJulian: DateAndJulian, times: DoubleArray): RawPrayerTimes {
+  private fun computeTimes(dataAndJulian: DateAndJulian, times: DoubleArray): UtPrayerHours {
     val t = dayPortion(times)
 
     val tSunrise = computeTime(dataAndJulian.jDate, 180 - 0.833, t[1])
@@ -134,7 +134,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
     val tAsr = computeAsr(dataAndJulian.jDate, asrJuristic, t[3])
     val tIsha = computeTime(dataAndJulian.jDate, params.ishaValue, t[6])
 
-    return RawPrayerTimes(
+    return UtPrayerHours(
       dataAndJulian.date,
       tFajr,
       tSunrise,
@@ -150,7 +150,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
   }
 
   // compute prayer times at given julian timestamp
-  private fun computeDayTimes(dataAndJulian: DateAndJulian): RawPrayerTimes {
+  private fun computeDayTimes(dataAndJulian: DateAndJulian): UtPrayerHours {
     val times = doubleArrayOf(5.0, 6.0, 12.0, 13.0, 18.0, 18.0, 18.0) //default times
 
     val prayerTimes = computeTimes(dataAndJulian, times)
@@ -160,7 +160,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
 
   // adjust times in a prayer time array
-  private fun adjustTimes(dataInfo: DateAndJulian, times: RawPrayerTimes): RawPrayerTimes {
+  private fun adjustTimes(dataInfo: DateAndJulian, times: UtPrayerHours): UtPrayerHours {
 
     // The zone is not an input to the astronomy. What the sun does depends on the date and the
     // meridian; what a clock reads depends on the zone, and that belongs at rendering (prayertimes-cj5).
@@ -213,7 +213,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
     return addTahajjudTime(times)
   }
 
-  private fun addTahajjudTime(times: RawPrayerTimes): RawPrayerTimes {
+  private fun addTahajjudTime(times: UtPrayerHours): UtPrayerHours {
 
     times.tahajjud = getTahajjudTime(times.fajr, times.isha)
 
@@ -225,8 +225,8 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
   private fun adjustHighLatTimes(
     method: HighLatitudeMethod,
     dateInfo: DateAndJulian,
-    times: RawPrayerTimes,
-  ): RawPrayerTimes {
+    times: UtPrayerHours,
+  ): UtPrayerHours {
     when (method) {
       HighLatitudeMethod.None -> throw Exception("is not supported")
       HighLatitudeMethod.OneThird,
@@ -482,7 +482,7 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
 
 @OptIn(ExperimentalTime::class)
-fun RawPrayerTimes.convertToDate(timeZone: TimeZone): PrayerTimes {
+fun UtPrayerHours.convertToDate(timeZone: TimeZone): PrayerTimes {
   val prayerTimes = PrayerTimes(timeZone = timeZone)
   val localDate = this.date.toLocalDateTime(timeZone).date
   val utcDayStart = localDate.atStartOfDayIn(TimeZone.UTC)
@@ -508,7 +508,7 @@ fun RawPrayerTimes.convertToDate(timeZone: TimeZone): PrayerTimes {
 
 
 @OptIn(ExperimentalTime::class)
-fun RawPrayerTimes.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes {
+fun UtPrayerHours.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes {
   val date = this.date
   val localDate = date.toLocalDateTime(timeZone)
   val utcDayStart = localDate.date.atStartOfDayIn(TimeZone.UTC)

@@ -71,7 +71,18 @@ data class PrayerTimes(
     override var tahajjud: Instant = date,
 ) : PrayerTimesDate
 
-data class RawPrayerTimes(
+/**
+ * Prayer times as hours of **universal time at the location's meridian** — not hours of any clock.
+ *
+ * Renamed in prayertimes-cj5 when the fields stopped being local wall-clock hours. The rename is
+ * deliberate and has no compatibility alias: a consumer reading these doubles directly would
+ * otherwise keep compiling and silently get different numbers.
+ *
+ * Values may be **negative** (the prayer falls before UTC midnight of the reference day) or **greater
+ * than 24** (after it). Do not wrap them into `[0,24)`; [convertToDate] resolves them against the
+ * reference day and produces absolute instants.
+ */
+data class UtPrayerHours(
     override var date: Instant = Clock.System.now(),
     override var fajr: Double = 0.0,
     override var sunrise: Double = 0.0,
