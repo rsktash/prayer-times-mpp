@@ -47,20 +47,53 @@ jobs:
       - name: Scope npm package name + publish to npmjs.com with Bun
         working-directory: build/dist/js/productionLibrary
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Bun's documented CI auth channel (bun.com/docs/pm/cli/publish: "bun publish
+          # respects the NPM_CONFIG_TOKEN environment variable"). The .npmrc written
+          # below is the second, npm-compatible channel; both carry the same token.
+          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          # Fail fast on a missing or empty token. Without this Bun writes an .npmrc with an
-          # empty _authToken, decides it is unauthenticated, and falls back to INTERACTIVE
-          # browser login — which on a runner just prints a URL, waits, and dies five minutes
-          # later with a misleading "does not exist in this registry". That is exactly how the
-          # v0.2.0 npm publish failed on 2026-07-26 after the token expired.
-          if [ -z "${NPM_TOKEN}" ]; then
+          # Fail fast on a missing or empty token — the v0.2.0 failure mode (2026-07-26).
+          if [ -z "${NPM_CONFIG_TOKEN}" ]; then
             echo "::error::NPM_TOKEN secret is empty or unset — rotate it in repo settings." >&2
             exit 1
           fi
-          # Auth for the public npm registry — Bun reads .npmrc from the working dir.
-          echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > .npmrc
+          # Defend against a secret pasted with stray whitespace/newline, which would
+          # silently corrupt the .npmrc line below (npm tokens never contain whitespace).
+          NPM_CONFIG_TOKEN="$(printf %s "${NPM_CONFIG_TOKEN}" | tr -d '[:space:]')"
+          export NPM_CONFIG_TOKEN
+          echo "//registry.npmjs.org/:_authToken=${NPM_CONFIG_TOKEN}" > .npmrc
+
+          # PREFLIGHT — prove the token actually AUTHENTICATES before bun publish runs.
+          # In run 30450251872 (v0.2.1) the token was present and written to .npmrc, yet
+          # the step fell into bun's interactive web-auth flow, hung five minutes, and
+          # died with a misleading "does not exist in this registry". Reproduced locally
+          # on bun 1.3.14: when the registry REJECTS the credential (401), bun does not
+          # surface the 401 — it masks it (older bun: fake 404; `bun-version: latest` on
+          # the runner: interactive browser-auth fallback). `npm whoami` reads the same
+          # .npmrc and reports the underlying E401 in ~1 s, non-interactively. npm ships
+          # preinstalled on all GitHub-hosted runner images.
+          # (env -u: NPM_CONFIG_TOKEN is bun's channel, not npm's — npm only warns
+          # "Unknown env config" about it; the .npmrc alone authenticates npm.)
+          if ! env -u NPM_CONFIG_TOKEN npm whoami --registry=https://registry.npmjs.org/ >/dev/null; then
+            echo "::error::NPM_TOKEN is present but registry.npmjs.org rejected it (npm whoami -> 401). Rotate the token. Do not just re-run: bun publish would hang in interactive web-auth." >&2
+            exit 1
+          fi
+
           # Kotlin emits "name":"prayer-times"; scope it under @rsktash and mark it
           # public (scoped packages default to restricted on the first publish).
           bun -e "const p=await Bun.file('./package.json').json(); p.name='@rsktash/prayer-times'; p.publishConfig={access:'public'}; await Bun.write('./package.json', JSON.stringify(p,null,2));"
-          bun publish
+
+          # Publish with stdin closed and a 120 s watchdog. Bun's web-auth flow polls
+          # the registry regardless of stdin, so </dev/null alone cannot stop the hang;
+          # the alarm survives exec and SIGALRM kills bun (verified: exit 142). Any
+          # interactive fallback therefore dies in <=2 min instead of wedging the job.
+          set +e
+          perl -e 'alarm 120; exec @ARGV' bun publish </dev/null 2>&1 | tee publish.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            if grep -q "Authenticate your account" publish.log; then
+              echo "::error::bun publish fell back to interactive browser auth even though the preflight validated the token — likely a bun regression; check the bun version in this run against oven-sh/bun issues." >&2
+            fi
+            exit "$rc"
+          fi
