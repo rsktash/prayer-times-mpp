@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+### Changed
+
+- `PrayerTimesDate` is no longer `sealed`. Consumers may implement it to model app-specific prayer
+  schedules (e.g. a day extended with the previous tahajjud and next fajr) while staying compatible
+  with every API that accepts `PrayerTimesDate`. `IPrayerTimes` itself stays sealed; implement one
+  of its non-sealed subtypes.
+
 ## 0.2.0
 
 ### Removed

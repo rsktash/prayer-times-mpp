@@ -53,7 +53,7 @@ sealed interface IPrayerTimes<T : Any> {
     }
 }
 
-sealed interface PrayerTimesDate:  IPrayerTimes<Instant>{
+interface PrayerTimesDate:  IPrayerTimes<Instant>{
     val timeZone: TimeZone
 }
 
