@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.3
+
+### Changed
+
+- A day that does not work at the place — one whose Fajr, Sunrise, Dhuhr, Asr, Maghrib and Isha are
+  not all present in strict order to the minute, as on polar days and polar nights or on low-sun
+  winter days when Asr falls on or before Dhuhr — now takes all its times from the nearest latitude
+  toward the equator, along the place's longitude in 0.1° steps, where that day works. Every other
+  setting stays the place's, including its high-latitude rule for Fajr and Isha. Such a day no longer
+  returns missing Sunrise or Sunset times that the conversions filled with the requested date.
+- Every day that works at the place is unchanged, to the bit.
+
 ## 0.2.1
 
 ### Changed

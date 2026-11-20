@@ -158,6 +158,33 @@ class PrayerTimesJsTest {
   }
 
   @Test
+  fun zonedApiGivesTromsoMidwinterSixBoardTimesInOrder() {
+    val zone = TimeZone.of("Europe/Oslo")
+    val result = computePrayerTimesZoned(
+      PrayerTimeConfigJsZoned(69.6489, 18.95508, "Europe/Oslo").apply {
+        methodParams = MethodParamsJs(
+          fajrIsAngle = true, fajrValue = 18.0,
+          asrIsAngle = true, asrValue = 1,
+          maghribIsAngle = false, maghribValue = 0.0,
+          ishaIsAngle = true, ishaValue = 17.0,
+        )
+        asrJuristic = 1
+        highLatitudeMethod = "angleBased"
+        countryCode = "NO"
+        maghribMinutes = 2.0
+      },
+      2026,
+      12,
+      21,
+    )
+    val requestedDateFill = LocalDateTime(2026, 12, 21, 12, 0).toInstant(zone).toEpochMilliseconds().toDouble()
+    val board = listOf(result.fajr, result.sunrise, result.dhuhr, result.asr, result.maghrib, result.isha)
+
+    board.forEach { assertTrue(it != requestedDateFill, "board time $it is the requested-date fill") }
+    assertTrue(board.zipWithNext().all { (a, b) -> a < b }, "board times must be in strict order: $board")
+  }
+
+  @Test
   fun hijriHolidayMatchesTheHijriDateInfoRuleForEveryDateFrom2025To2028() {
     var date = LocalDate(2025, 1, 1)
     val last = LocalDate(2028, 12, 31)

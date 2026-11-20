@@ -29,15 +29,23 @@ import kotlin.test.assertTrue
  * strict order.
  */
 class HighLatitudeBaselineTest {
+  /**
+   * A day works when its six board times are all present and in strict order. A city on which every
+   * day worked under v0.2.2 keeps every day exactly; any other city keeps exactly the days that worked
+   * there, and every one of its days now works.
+   */
   @Test
-  fun everyFixtureCityMatchesTheBaselineOnEveryDayOf2026() {
+  fun everyFixtureCityMatchesTheBaselineOnEveryDayThatWorkedAndWorksOnEveryDayOf2026() {
     val fixture = loadFixture()
     val baseline = loadBaseline().associateBy { it.id }
 
     val northern = fixture.count { it.latitude > HIGH_LATITUDE_LIMIT }
     val uzbek = fixture.count { it.countryCode == "UZ" }
-    val ordered = baseline.values.count { '0' !in it.order }
-    println("HIGH_LATITUDE_BASELINE cities above 58 degrees=$northern uzbek cities=$uzbek strict-order every day=$ordered")
+    val (everyDayWorked, someDayDidNot) = fixture.partition { '0' !in requireNotNull(baseline[it.id]).order }
+    println(
+      "HIGH_LATITUDE_BASELINE cities above 58 degrees=$northern uzbek cities=$uzbek " +
+        "strict-order every day=${everyDayWorked.size} replaced on some day=${someDayDidNot.size}",
+    )
 
     assertEquals(fixture.size, baseline.size, "the baseline must cover every fixture city")
     val mismatches = buildList {
@@ -47,14 +55,15 @@ class HighLatitudeBaselineTest {
         for (day in 0 until DAYS) {
           val digest = got.digests.substring(day * DIGEST_LENGTH, (day + 1) * DIGEST_LENGTH)
           val expected = recorded.digests.substring(day * DIGEST_LENGTH, (day + 1) * DIGEST_LENGTH)
-          if (digest != expected || got.order[day] != recorded.order[day]) {
-            add("${city.id} ${city.name} ${dayOfYear(day)}")
+          when {
+            got.order[day] != '1' -> add("${city.id} ${city.name} ${dayOfYear(day)} does not work")
+            recorded.order[day] == '1' && digest != expected -> add("${city.id} ${city.name} ${dayOfYear(day)} differs from v0.2.2")
           }
         }
       }
     }
 
-    assertEquals(emptyList(), mismatches.take(20), "${mismatches.size} city-days differ from v0.2.2")
+    assertEquals(emptyList(), mismatches.take(20), "${mismatches.size} city-days fail")
   }
 
   @Test

@@ -35,6 +35,9 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
   private var nearestLatitudeCalculator: PrayerTimeCalculator? = null
 
+  /** False on a calculator that must return the day as computed at its own latitude, working or not. */
+  internal var replacesDaysThatDoNotWork = true
+
   fun calcPrayerTimes(
     date: Instant,
     timeZone: TimeZone,
@@ -47,7 +50,37 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
     )
     initHighLatCalc()
 
-    return computeDayTimes(dataAndJulian)
+    val times = computeDayTimes(dataAndJulian)
+    if (!replacesDaysThatDoNotWork || times.boardWorks()) return times
+    return nearestWorkingLatitudeTimes(date, timeZone) ?: times
+  }
+
+  /**
+   * The same day computed at the nearest latitude toward the equator, along this longitude and on a
+   * [WORKING_LATITUDE_STEP] grid, where the day works; every other setting stays this place's.
+   * Null when no latitude short of the equator works.
+   */
+  private fun nearestWorkingLatitudeTimes(date: Instant, timeZone: TimeZone): UtPrayerHours? {
+    val towardEquator = if (latitude >= 0) -1 else 1
+    var steps = 1
+    while (true) {
+      val probeLatitude = latitude + towardEquator * steps * WORKING_LATITUDE_STEP
+      if (probeLatitude * towardEquator > 0) return null
+      val probe = PrayerTimeCalculator(config).also {
+        it.latitude = probeLatitude
+        it.replacesDaysThatDoNotWork = false
+      }
+      val times = probe.calcPrayerTimes(date, timeZone)
+      if (times.boardWorks()) return times
+      steps++
+    }
+  }
+
+  /** A day works when Fajr, Sunrise, Dhuhr, Asr, Maghrib and Isha all exist and run in strict order to the minute. */
+  private fun UtPrayerHours.boardWorks(): Boolean {
+    val board = listOf(fajr, sunrise, dhuhr, asr, maghrib, isha)
+    if (board.any { it.isNaN() }) return false
+    return board.map(::roundedMinute).zipWithNext().all { (a, b) -> a < b }
   }
 
   private fun getTahajjudTime(fajr: Double, isha: Double): Double {
@@ -329,6 +362,9 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
   companion object {
 
+    /** Degrees of latitude between the places tried, toward the equator, for a day that does not work. */
+    internal const val WORKING_LATITUDE_STEP = 0.1
+
     fun getStartYear(sex: Int): Int {
       val years = intArrayOf(12, 9)
       return years[sex]
@@ -498,7 +534,7 @@ fun UtPrayerHours.convertToDate(timeZone: TimeZone): PrayerTimes {
     } else {
       // Round to the minute exactly as the wall-clock path did (+0.5 min, then truncate),
       // without wrapping into [0,24).
-      val minutes = floor((doubleTime.time + 0.5 / 60) * 60).toLong()
+      val minutes = roundedMinute(doubleTime.time).toLong()
       utcDayStart.plus(minutes.minutes)
     }
   }
@@ -534,10 +570,13 @@ fun UtPrayerHours.convertToLocalDateTime(timeZone: TimeZone): LocalPrayerTimes {
     instantTime.time = if (doubleTime.time.isNaN()) {
       date.toLocalDateTime(timeZone)
     } else {
-      val minutes = floor((doubleTime.time + 0.5 / 60) * 60).toLong()
+      val minutes = roundedMinute(doubleTime.time).toLong()
       utcDayStart.plus(minutes.minutes).toLocalDateTime(timeZone)
     }
   }
 
   return prayerTimes.apply { fromList(iTimesArray) }
 }
+
+/** Minutes since the UT day start, rounded the way the board shows a time. */
+private fun roundedMinute(hours: Double): Double = floor((hours + 0.5 / 60) * 60)
