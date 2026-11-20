@@ -24,9 +24,11 @@ import kotlin.test.assertTrue
  * Without that variable the generator does nothing.
  *
  * high-latitude-cities.json holds one row per city with the settings the site's times module gives it;
- * high-latitude-baseline.json holds, per city and day, a digest of the exact bits of every UtPrayerHours
- * field and whether the six board times (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) were present and in
- * strict order.
+ * high-latitude-baseline.json holds, per city and day, the nine UtPrayerHours fields (fajr, sunrise, duha,
+ * dhuhr, asr, sunset, maghrib, isha, tahajjud) as whole seconds (hours x 3600, rounded; NaN as NaN) and
+ * whether the six board times (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) were present and in strict order.
+ * A JDK's floating-point functions may differ in the last bits, so a field matches when it is within
+ * one second of the recorded value (rounding costs at most half a second, leaving half a second of room).
  */
 class HighLatitudeBaselineTest {
   /**
@@ -48,22 +50,70 @@ class HighLatitudeBaselineTest {
     )
 
     assertEquals(fixture.size, baseline.size, "the baseline must cover every fixture city")
+    var comparedDays = 0
     val mismatches = buildList {
       for (city in fixture) {
         val recorded = requireNotNull(baseline[city.id]) { "no baseline for ${city.id}" }
         val got = computeYear(city)
         for (day in 0 until DAYS) {
-          val digest = got.digests.substring(day * DIGEST_LENGTH, (day + 1) * DIGEST_LENGTH)
-          val expected = recorded.digests.substring(day * DIGEST_LENGTH, (day + 1) * DIGEST_LENGTH)
           when {
             got.order[day] != '1' -> add("${city.id} ${city.name} ${dayOfYear(day)} does not work")
-            recorded.order[day] == '1' && digest != expected -> add("${city.id} ${city.name} ${dayOfYear(day)} differs from v0.2.2")
+            recorded.order[day] == '1' -> {
+              comparedDays++
+              for (field in 0 until FIELD_COUNT) {
+                val hours = got.hours[day * FIELD_COUNT + field]
+                val seconds = recorded.seconds[day * FIELD_COUNT + field]
+                if (!withinOneSecond(hours, seconds)) {
+                  add("${city.id} ${city.name} ${dayOfYear(day)} ${FIELD_NAMES[field]} ${hours * SECONDS_PER_HOUR} s, v0.2.2 recorded $seconds s")
+                }
+              }
+            }
           }
         }
       }
     }
+    println("HIGH_LATITUDE_BASELINE compared city-days=$comparedDays city-days that fail=${mismatches.size}")
 
-    assertEquals(emptyList(), mismatches.take(20), "${mismatches.size} city-days fail")
+    assertTrue(comparedDays > 0, "no city-day was compared")
+    assertEquals(emptyList(), mismatches.take(20), "${mismatches.size} fields or city-days fail")
+  }
+
+  /**
+   * Every field of every working city-day shifted by 1e-9 hours (far below a JDK's drift) still matches
+   * its own rounded seconds; shifted by 2 seconds, one field at a time, every field that is a number on
+   * the day stops matching, and a NaN field stays NaN and matches.
+   */
+  @Test
+  fun theMatchRuleToleratesJdkDriftAndCatchesTwoSecondShifts() {
+    val fixture = loadFixture()
+    val years = fixture.map { computeYear(it) }
+    val recorded = years.map { y -> y.hours.map { if (it.isNaN()) Double.NaN else Math.round(it * SECONDS_PER_HOUR).toDouble() } }
+
+    var comparedDays = 0
+    var driftMismatches = 0
+    val shiftMismatches = IntArray(FIELD_COUNT)
+    val expectedShiftMismatches = IntArray(FIELD_COUNT)
+    for ((i, year) in years.withIndex()) {
+      for (day in 0 until DAYS) {
+        if (year.order[day] != '1') continue
+        comparedDays++
+        for (field in 0 until FIELD_COUNT) {
+          val index = day * FIELD_COUNT + field
+          val hours = year.hours[index]
+          if (!withinOneSecond(hours + DRIFT_HOURS, recorded[i][index])) driftMismatches++
+          if (!withinOneSecond(hours + 2.0 / SECONDS_PER_HOUR, recorded[i][index])) shiftMismatches[field]++
+          if (!hours.isNaN()) expectedShiftMismatches[field]++
+        }
+      }
+    }
+    println(
+      "HIGH_LATITUDE_BASELINE tolerance compared city-days=$comparedDays drift 1e-9 h mismatches=$driftMismatches " +
+        "2 s shift mismatches per field " + FIELD_NAMES.indices.joinToString { "${FIELD_NAMES[it]}=${shiftMismatches[it]}" },
+    )
+
+    assertTrue(comparedDays > 0, "no city-day was compared")
+    assertEquals(0, driftMismatches, "a 1e-9 hour shift must not be reported")
+    assertEquals(expectedShiftMismatches.toList(), shiftMismatches.toList(), "a 2 second shift is reported on every day where the field is a number, fields ${FIELD_NAMES.toList()}")
   }
 
   @Test
@@ -73,16 +123,17 @@ class HighLatitudeBaselineTest {
     val fixture = loadFixture()
     val out = StringBuilder(5_000_000)
     out.appendLine("{")
-    out.appendLine("""  "generatedFrom": "prayer-times-mpp v0.2.2 (081d669) calculator, high-latitude-cities.json rows",""")
+    out.appendLine("""  "generatedFrom": "prayer-times-mpp v0.2.2 calculation (the exact-digest baseline of 081d669 reproduced at 551b135) computed with replacesDaysThatDoNotWork = false, high-latitude-cities.json rows",""")
     out.appendLine("""  "year": 2026,""")
     out.appendLine("""  "days": $DAYS,""")
-    out.appendLine("""  "digest": "per day, FNV-1a 64 over the little-endian toBits of date-excluded UtPrayerHours fields fajr..tahajjud, as 16 hex digits; days concatenated",""")
+    out.appendLine("""  "seconds": "per day, the nine UtPrayerHours fields fajr, sunrise, duha, dhuhr, asr, sunset, maghrib, isha, tahajjud as whole seconds (hours x 3600, rounded), NaN as NaN; comma-separated, days in order, 9 values per day",""")
     out.appendLine("""  "order": "per day, 1 when the six board times were all present and strictly increasing, else 0",""")
     out.appendLine("""  "rows": [""")
     out.append(
       fixture.joinToString(",\n") { city ->
-        val year = computeYear(city)
-        """    {"id":"${city.id}","order":"${year.order}","digests":"${year.digests}"}"""
+        val year = computeYear(city, replacesDaysThatDoNotWork = false)
+        val seconds = year.hours.joinToString(",") { if (it.isNaN()) "NaN" else Math.round(it * SECONDS_PER_HOUR).toString() }
+        """    {"id":"${city.id}","order":"${year.order}","seconds":"$seconds"}"""
       },
     )
     out.appendLine()
@@ -94,10 +145,14 @@ class HighLatitudeBaselineTest {
     println("HIGH_LATITUDE_BASELINE written ${fixture.size} cities to ${target.absolutePath}")
   }
 
-  private class Year(val order: String, val digests: String)
+  /** [hours] holds FIELD_COUNT values per day, in FIELD_NAMES order. */
+  private class Year(val order: String, val hours: DoubleArray)
 
-  /** Mirrors computePrayerTimesZoned: the calculator is built from the row, the day starts at local midnight. */
-  private fun computeYear(city: City): Year {
+  /**
+   * Mirrors computePrayerTimesZoned: the calculator is built from the row, the day starts at local midnight.
+   * [replacesDaysThatDoNotWork] false returns every day as computed at the city's own latitude (v0.2.2's calculation).
+   */
+  private fun computeYear(city: City, replacesDaysThatDoNotWork: Boolean = true): Year {
     val zone = TimeZone.of(city.zoneId)
     val calculator = PrayerTimeCalculator {
       latitude = city.latitude
@@ -118,17 +173,18 @@ class HighLatitudeBaselineTest {
       maghribMinutes = city.maghribMinutes
       ishaMinutes = city.ishaMinutes
     }
+    calculator.replacesDaysThatDoNotWork = replacesDaysThatDoNotWork
     val order = StringBuilder(DAYS)
-    val digests = StringBuilder(DAYS * DIGEST_LENGTH)
+    val values = DoubleArray(DAYS * FIELD_COUNT)
     var date = LocalDate(2026, 1, 1)
-    repeat(DAYS) {
+    repeat(DAYS) { day ->
       val start = LocalDateTime(date.year, date.month.ordinal + 1, date.day, 0, 0).toInstant(zone)
       val hours = calculator.calcPrayerTimes(start, zone)
-      digests.append(digest(hours))
+      fieldHours(hours).copyInto(values, day * FIELD_COUNT)
       order.append(if (boardInStrictOrder(hours, zone)) '1' else '0')
       date = LocalDate.fromEpochDays(date.toEpochDays() + 1)
     }
-    return Year(order.toString(), digests.toString())
+    return Year(order.toString(), values)
   }
 
   private fun boardInStrictOrder(hours: UtPrayerHours, zone: TimeZone): Boolean {
@@ -139,16 +195,12 @@ class HighLatitudeBaselineTest {
     return instants.zipWithNext().all { (a, b) -> a < b }
   }
 
-  private fun digest(h: UtPrayerHours): String {
-    var hash = FNV_OFFSET
-    for (value in listOf(h.fajr, h.sunrise, h.duha, h.dhuhr, h.asr, h.sunset, h.maghrib, h.isha, h.tahajjud)) {
-      val bits = value.toBits()
-      for (byte in 0 until 8) {
-        hash = (hash xor ((bits ushr (8 * byte)) and 0xFF)) * FNV_PRIME
-      }
-    }
-    return hash.toULong().toString(16).padStart(DIGEST_LENGTH, '0')
-  }
+  private fun fieldHours(h: UtPrayerHours): DoubleArray =
+    doubleArrayOf(h.fajr, h.sunrise, h.duha, h.dhuhr, h.asr, h.sunset, h.maghrib, h.isha, h.tahajjud)
+
+  /** The match rule: a recorded NaN needs a NaN, any other recorded value needs hours within one second of it. */
+  private fun withinOneSecond(hours: Double, recordedSeconds: Double): Boolean =
+    if (recordedSeconds.isNaN()) hours.isNaN() else Math.abs(hours * SECONDS_PER_HOUR - recordedSeconds) <= 1.0
 
   private fun dayOfYear(day: Int): String = LocalDate.fromEpochDays(LocalDate(2026, 1, 1).toEpochDays() + day).toString()
 
@@ -174,11 +226,11 @@ class HighLatitudeBaselineTest {
   private fun loadBaseline(): List<Recorded> =
     resource("high-latitude-baseline.json").filter { it.trimStart().startsWith("""{"id":""") }.map { line ->
       val f = fields(line)
-      Recorded(f.getValue("id"), f.getValue("order"), f.getValue("digests"))
+      Recorded(f.getValue("id"), f.getValue("order"), f.getValue("seconds").split(',').map { it.toDouble() }.toDoubleArray())
     }.also { rows ->
       rows.forEach {
         assertEquals(DAYS, it.order.length, "${it.id} order flags")
-        assertEquals(DAYS * DIGEST_LENGTH, it.digests.length, "${it.id} digests")
+        assertEquals(DAYS * FIELD_COUNT, it.seconds.size, "${it.id} seconds")
       }
     }
 
@@ -203,7 +255,7 @@ class HighLatitudeBaselineTest {
     )
   }
 
-  private data class Recorded(val id: String, val order: String, val digests: String)
+  private class Recorded(val id: String, val order: String, val seconds: DoubleArray)
 
   private data class City(
     val id: String, val name: String, val countryCode: String,
@@ -220,9 +272,10 @@ class HighLatitudeBaselineTest {
   private companion object {
     const val HIGH_LATITUDE_LIMIT = 58.0
     const val DAYS = 365
-    const val DIGEST_LENGTH = 16
-    const val FNV_OFFSET = -3750763034362895579L // 0xcbf29ce484222325
-    const val FNV_PRIME = 1099511628211L
+    const val FIELD_COUNT = 9
+    const val SECONDS_PER_HOUR = 3600.0
+    const val DRIFT_HOURS = 1e-9
+    val FIELD_NAMES = listOf("fajr", "sunrise", "duha", "dhuhr", "asr", "sunset", "maghrib", "isha", "tahajjud")
     val FIELD = Regex(""""(\w+)":("(?:[^"\\]++|\\.)*+"|[^,}]+)""")
   }
 }

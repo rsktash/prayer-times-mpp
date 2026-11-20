@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -9,7 +10,7 @@ plugins {
 }
 
 group = "io.github.rsktash"
-version = "0.2.3"
+version = "0.2.4"
 
 kotlin {
   androidLibrary {
@@ -59,6 +60,11 @@ kotlin {
       }
     }
   }
+}
+
+// A failing jvmTest names its assertion in full in the run log, which is where CI's failures are read.
+tasks.named<Test>("jvmTest") {
+  testLogging { exceptionFormat = TestExceptionFormat.FULL }
 }
 
 mavenPublishing {
