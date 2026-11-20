@@ -7,9 +7,17 @@ on:
   push:
     tags:
       - "v*"
+  # npm-only re-publish of an existing version tag whose Maven Central release
+  # already went out; uses npm trusted publishing (OIDC), no NPM_TOKEN.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing version tag to publish to npm only (e.g. v0.2.1)"
+        required: true
 
 jobs:
   publish:
+    if: github.event_name == 'push'
     runs-on: macos-14 # macOS runner so the iOS (Kotlin/Native) targets can build
     # No `packages: write` — Maven goes to Maven Central and npm to npmjs.com,
     # neither uses GitHub Packages. Checkout only needs read access.
@@ -97,3 +105,56 @@ jobs:
             fi
             exit "$rc"
           fi
+
+  npm-only:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-14
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing
+    steps:
+      - name: Validate tag input
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! printf %s "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::tag must look like v1.2.3, got '$TAG'" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # No registry-url: setup-node would write an auth token that overrides OIDC.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      # Trusted publishing needs npm >= 11.5.1.
+      - name: Update npm
+        run: npm install -g npm@latest && npm --version
+
+      - name: Test the JS target
+        run: ./gradlew jsTest --no-daemon
+
+      - name: Build Kotlin/JS library
+        run: ./gradlew jsBrowserProductionLibraryDistribution --no-daemon
+
+      - name: Scope npm package name + publish to npmjs.com with npm (OIDC)
+        working-directory: build/dist/js/productionLibrary
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.name='@rsktash/prayer-times'; p.publishConfig={access:'public'}; fs.writeFileSync('package.json', JSON.stringify(p,null,2));"
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::package.json version $version does not match tag $TAG" >&2
+            exit 1
+          fi
+          npm publish --access public
