@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-14 # macOS so the iOS (Kotlin/Native) targets compile + test
+    runs-on: macos-15 # macOS so the iOS (Kotlin/Native) targets compile + test
     permissions:
       contents: read
     steps:

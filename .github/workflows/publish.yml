@@ -18,7 +18,7 @@ on:
 jobs:
   publish:
     if: github.event_name == 'push'
-    runs-on: macos-14 # macOS runner so the iOS (Kotlin/Native) targets can build
+    runs-on: macos-15 # macOS runner so the iOS (Kotlin/Native) targets can build
     # No `packages: write` — Maven goes to Maven Central and npm to npmjs.com,
     # neither uses GitHub Packages. Checkout only needs read access.
     permissions:
@@ -108,7 +108,7 @@ jobs:
 
   npm-only:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-14
+    runs-on: macos-15
     permissions:
       contents: read
       id-token: write # npm trusted publishing
