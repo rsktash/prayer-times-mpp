@@ -1,11 +1,17 @@
 package prayertimes
 
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.FixedOffsetTimeZone
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import prayertimes.hijri.HijriDateInfo
+import prayertimes.hijri.HijriHoliday
+import prayertimes.hijri.UmmAlQura
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlin.test.Test
@@ -149,6 +155,26 @@ class PrayerTimesJsTest {
     assertEquals(1_780_325_400_000.0, result.maghrib, "maghrib")
     assertEquals(1_780_331_340_000.0, result.isha, "isha")
     assertEquals(1_780_344_120_000.0, result.tahajjud, "tahajjud")
+  }
+
+  @Test
+  fun hijriHolidayMatchesTheHijriDateInfoRuleForEveryDateFrom2025To2028() {
+    var date = LocalDate(2025, 1, 1)
+    val last = LocalDate(2028, 12, 31)
+    var count = 0
+    val seen = mutableSetOf<String>()
+    while (date <= last) {
+      val h = UmmAlQura.fromGregorian(date.year, date.month.ordinal + 1, date.day)
+      val expected = HijriDateInfo(date, h.year, h.month, h.day).holiday?.name
+      val actual = gregorianToHijri(date.year, date.month.ordinal + 1, date.day).holiday
+      assertEquals(expected, actual, "holiday of $date")
+      if (actual != null) seen += actual
+      count++
+      date = date.plus(DatePeriod(days = 1))
+    }
+    println("hijri holiday dates checked: $count")
+    val reachable = HijriHoliday.entries.filter { it != HijriHoliday.Juma }.map { it.name }.toSet()
+    assertEquals(reachable, seen, "every reachable HijriHoliday occurs in 2025..2028")
   }
 
   @Test

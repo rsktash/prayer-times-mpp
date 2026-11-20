@@ -4,11 +4,13 @@ package prayertimes
 
 import kotlinx.datetime.FixedOffsetTimeZone
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
 import prayertimes.model.HighLatitudeMethod
+import prayertimes.hijri.HijriDateInfo
 import prayertimes.hijri.UmmAlQura
 import prayertimes.prayertimes.CalcMethod
 import prayertimes.prayertimes.MethodParams
@@ -285,13 +287,17 @@ fun computePrayerTimesZoned(
   )
 }
 
-/** A Hijri (Umm al-Qura) date; [dayOfWeek] is ISO (1 = Monday .. 7 = Sunday). */
+/**
+ * A Hijri (Umm al-Qura) date; [dayOfWeek] is ISO (1 = Monday .. 7 = Sunday). [holiday] is the
+ * `HijriHoliday` entry name the app's calendar (`HijriDateInfo`) gives this date, or null.
+ */
 @JsExport
 class HijriDateJs(
   val year: Int,
   val month: Int,
   val day: Int,
   val dayOfWeek: Int,
+  val holiday: String?,
 )
 
 /**
@@ -303,7 +309,8 @@ class HijriDateJs(
 @JsExport
 fun gregorianToHijri(year: Int, month: Int, day: Int): HijriDateJs {
   val h = UmmAlQura.fromGregorian(year, month, day)
-  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek)
+  val holiday = HijriDateInfo(LocalDate(year, month, day), h.year, h.month, h.day).holiday?.name
+  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek, holiday)
 }
 
 /** Sun/moon horizontal position: azimuth (0=N, clockwise) + altitude, degrees. */
