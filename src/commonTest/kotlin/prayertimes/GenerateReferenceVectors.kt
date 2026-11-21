@@ -13,14 +13,15 @@ import prayertimes.prayertimes.convertToDate
 import kotlin.test.Ignore
 import kotlin.test.Test
 
-// This generated the frozen pre-cj5.5 wall-clock baseline; do not re-run it to refresh the fixture.
+// Records reference-vectors.json from the current calculation, printed between the markers; re-run it only at a
+// calculator whose results are meant to be the new truth (remove @Ignore for that one run).
 class GenerateReferenceVectors {
   @Ignore
   @Test
   fun generateReferenceVectors() {
     val output = StringBuilder(2_500_000)
     output.appendLine("{")
-    output.appendLine("""  "generatedFrom": "prayer-times-mpp@$GENERATING_COMMIT",""")
+    output.appendLine("""  "generatedFrom": "prayer-times-mpp@$GENERATING_VERSION",""")
     output.appendLine("""  "kotlinxDatetime": "0.8.0",""")
     output.appendLine("""  "windowStart": "$WINDOW_START",""")
     output.appendLine("""  "days": $DAYS,""")
@@ -118,10 +119,10 @@ class GenerateReferenceVectors {
   )
 
   companion object {
-    private const val GENERATING_COMMIT = "1d1ac26ac1bac85d9b098a7105228b0a1a85ceab"
+    private const val GENERATING_VERSION = "0.2.4"
     private const val DAYS = 400
     private const val NOTE =
-      "Self-baseline captured BEFORE prayertimes-cj5.5. Not an independent reference — see the epic's FORK-EQUIVALENCE EVIDENCE comment."
+      "Self-baseline recorded from the calculation that starts each day at midnight at the place's longitude. Not an independent reference."
     private const val BEGIN_MARKER = "REFERENCE_VECTORS_BEGIN"
     private const val END_MARKER = "REFERENCE_VECTORS_END"
 

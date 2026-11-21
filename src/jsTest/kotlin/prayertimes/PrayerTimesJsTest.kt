@@ -50,11 +50,11 @@ class PrayerTimesJsTest {
   }
 
   private fun assertGolden(t: PrayerTimesJs) {
-    assertEquals(2.79453946196319, t.fajr, tol, "fajr")
-    assertEquals(12.433710509572768, t.dhuhr, tol, "dhuhr")
-    assertEquals(17.56154382211784, t.asr, tol, "asr")
-    assertEquals(19.8400628097884, t.maghrib, tol, "maghrib")
-    assertEquals(21.484280270705554, t.isha, tol, "isha")
+    assertEquals(2.8018755579920693, t.fajr, tol, "fajr")
+    assertEquals(12.432438156531424, t.dhuhr, tol, "dhuhr")
+    assertEquals(17.55783531992704, t.asr, tol, "asr")
+    assertEquals(19.834136426428792, t.maghrib, tol, "maghrib")
+    assertEquals(21.47583330465099, t.isha, tol, "isha")
   }
 
   @Test
@@ -108,9 +108,9 @@ class PrayerTimesJsTest {
       FixedOffsetTimeZone(UtcOffset(seconds = 3 * 3600)),
     )
 
-    assertEquals(Instant.parse("2026-10-30T16:16:00Z"), cairoIsha)
-    assertEquals(LocalDateTime(2026, 10, 30, 18, 16), cairoLocal)
-    assertEquals(LocalDateTime(2026, 10, 30, 19, 16), fixedPlusThreeLocal)
+    assertEquals(Instant.parse("2026-10-30T16:17:00Z"), cairoIsha)
+    assertEquals(LocalDateTime(2026, 10, 30, 18, 17), cairoLocal)
+    assertEquals(LocalDateTime(2026, 10, 30, 19, 17), fixedPlusThreeLocal)
     assertEquals(
       1.hours,
       fixedPlusThreeLocal.toInstant(TimeZone.UTC) - cairoLocal.toInstant(TimeZone.UTC),
@@ -146,14 +146,14 @@ class PrayerTimesJsTest {
       1,
     )
 
-    assertEquals(1_780_264_080_000.0, result.fajr, "fajr")
+    assertEquals(1_780_264_140_000.0, result.fajr, "fajr")
     assertEquals(1_780_271_520_000.0, result.sunrise, "sunrise")
     assertEquals(1_780_278_360_000.0, result.duha, "duha")
     assertEquals(1_780_298_760_000.0, result.dhuhr, "dhuhr")
     assertEquals(1_780_317_180_000.0, result.asr, "asr")
     assertEquals(1_780_325_400_000.0, result.sunset, "sunset")
     assertEquals(1_780_325_400_000.0, result.maghrib, "maghrib")
-    assertEquals(1_780_331_340_000.0, result.isha, "isha")
+    assertEquals(1_780_331_280_000.0, result.isha, "isha")
     assertEquals(1_780_344_120_000.0, result.tahajjud, "tahajjud")
   }
 
@@ -175,9 +175,9 @@ class PrayerTimesJsTest {
       },
       2026,
       12,
-      21,
+      18,
     )
-    val requestedDateFill = LocalDateTime(2026, 12, 21, 12, 0).toInstant(zone).toEpochMilliseconds().toDouble()
+    val requestedDateFill = LocalDateTime(2026, 12, 18, 12, 0).toInstant(zone).toEpochMilliseconds().toDouble()
     val board = listOf(result.fajr, result.sunrise, result.dhuhr, result.asr, result.maghrib, result.isha)
 
     board.forEach { assertTrue(it != requestedDateFill, "board time $it is the requested-date fill") }

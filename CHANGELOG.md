@@ -4,9 +4,13 @@
 
 ### Changed
 
-- No change to any calculation: every time is the same as in 0.2.3. 0.2.4 is the first release of that
-  calculation on Maven Central; the 0.2.3 release build failed a test that compared times exactly, and
-  times differ in their last digit between Java versions, so 0.2.3 was published to npm only.
+- Times are now calculated from midnight at the place's longitude, as in the standard PrayTimes method,
+  instead of from noon on the time zone's clock. A place's times no longer depend on its time zone or on
+  the time-zone rules of the Java or JavaScript runtime, and they come closer to the sun's real position.
+  In Uzbekistan every time moves by less than a minute; at high latitudes times move more, by up to about
+  an hour on a few days at the edge of polar night.
+- 0.2.3 was published to npm only; 0.2.4 is the first Maven Central release with the polar-day change of
+  0.2.3.
 
 ## 0.2.3
 

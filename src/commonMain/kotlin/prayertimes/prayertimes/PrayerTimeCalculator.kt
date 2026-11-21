@@ -43,10 +43,11 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
     timeZone: TimeZone,
   ): UtPrayerHours {
     val middleOfDay = date.middleOfDay(timeZone)
+    // The day's hours count from midnight at the place's longitude, as in PrayTimes: the zone only picks the date.
     val dataAndJulian = DateAndJulian(
       date = middleOfDay,
       timeZone = timeZone,
-      jDate = calcJulianDate(middleOfDay, timeZone)
+      jDate = julianDayAtMidnightUt(middleOfDay.toLocalDateTime(timeZone).date) - longitude / 360.0
     )
     initHighLatCalc()
 
@@ -388,32 +389,10 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
     }
 
-    private fun calcJulianDate(
-      instant: Instant,
-      tz: TimeZone,
-    ): Double {
-      val dateTime = instant.toLocalDateTime(tz)
-      var year = dateTime.year
-      var month = dateTime.month.number
+    private const val UNIX_EPOCH_JULIAN_DAY = 2440587.5
 
-      if (month < 3) {
-        year--
-        month += 12
-      }
-
-      val day = dateTime.day
-      val hour = dateTime.hour
-      val minute = dateTime.minute
-      val second = dateTime.second
-
-      val offset = tz.offsetAt(instant).totalSeconds.toDouble() / TimeUtils.HOUR_SECONDS
-      val d = day + (hour - offset + (minute + second / 60.0) / 60.0) / 24.0
-      val jd = floor(365.25 * (year + 4716.0)) + floor(30.6001 * (month + 1)) + d - 1524.5
-      val a = floor(year / 100.0)
-      val b = if (jd > 2299160.0) 2.0 - a + floor(a / 4.0) else 0.0
-
-      return jd + b
-    }
+    /** The Julian day at 0h UT of [date]. */
+    private fun julianDayAtMidnightUt(date: LocalDate): Double = UNIX_EPOCH_JULIAN_DAY + date.toEpochDays().toDouble()
 
     // Gregorian Calendar adopted Oct. 15, 1582 (2299161)
     private const val JGREG = 15 + 31 * (10 + 12 * 1582)
