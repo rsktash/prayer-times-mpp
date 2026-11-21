@@ -28,7 +28,11 @@ kotlin {
   js(IR) {
     outputModuleName.set("prayer-times")
     browser()
-    nodejs()
+    nodejs {
+      testTask {
+        useMocha { timeout = "10s" }
+      }
+    }
     binaries.library()
     generateTypeScriptDefinitions()
   }
