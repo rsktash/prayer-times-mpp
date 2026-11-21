@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4
+
+### Changed
+
+- No change to any calculation: every time is the same as in 0.2.3. 0.2.4 is the first release of that
+  calculation on Maven Central; the 0.2.3 release build failed a test that compared times exactly, and
+  times differ in their last digit between Java versions, so 0.2.3 was published to npm only.
+
 ## 0.2.3
 
 ### Changed
