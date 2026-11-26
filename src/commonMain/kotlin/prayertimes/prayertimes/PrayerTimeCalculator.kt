@@ -247,7 +247,23 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
       adjustHighLatTimes(adjustHighLats, dataInfo, times, trueSunrise)
     }
 
-    return addTahajjudTime(times)
+    val extension = methodExtension(params.extension) ?: return addTahajjudTime(times)
+    val sun = SunData(
+      trueSunrise = trueSunrise,
+      trueSunset = times.sunset,
+      nightLength = timeDiff(times.sunset, trueSunrise),
+      timeBelowHorizonAfterSunset = { degrees -> computeTime(dataInfo.jDate, degrees, EVENING_DAY_PORTION) + tzShift },
+    )
+    val input = ExtensionInput(
+      date = dataInfo.date.toLocalDateTime(dataInfo.timeZone).date,
+      latitude = latitude,
+      longitude = longitude,
+      methodParams = params,
+      highLatitudeMethod = config.adjustHighLats,
+      sun = sun,
+      times = times,
+    )
+    return addTahajjudTime(extension.apply(input))
   }
 
   private fun addTahajjudTime(times: UtPrayerHours): UtPrayerHours {
@@ -369,6 +385,9 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 
     /** Degrees of latitude between the places tried, toward the equator, for a day that does not work. */
     internal const val WORKING_LATITUDE_STEP = 0.1
+
+    /** The day portion the evening times (sunset, Maghrib, Isha) are computed at. */
+    private const val EVENING_DAY_PORTION = 18.0 / 24
 
     fun getStartYear(sex: Int): Int {
       val years = intArrayOf(12, 9)
