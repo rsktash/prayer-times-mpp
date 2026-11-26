@@ -228,6 +228,9 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
       times.isha = times.maghrib + params.ishaValue / 60
     }
 
+    // The high-latitude step measures from the sunrise as computed, not as published.
+    val trueSunrise = times.sunrise
+
     //add minutes
     times.fajr += fajrMinutes / 60
     times.sunrise += sunriseMinutes / 60
@@ -237,11 +240,11 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
     times.isha += ishaMinutes / 60
 
     if (adjustHighLats != HighLatitudeMethod.None)
-      adjustHighLatTimes(adjustHighLats, dataInfo, times)
+      adjustHighLatTimes(adjustHighLats, dataInfo, times, trueSunrise)
     else if (times.fajr.isNaN() || times.isha.isNaN()) {
       adjustHighLats = defaultHighLatitudeMethod(countryCode, latitude, longitude)
       initHighLatCalc()
-      adjustHighLatTimes(adjustHighLats, dataInfo, times)
+      adjustHighLatTimes(adjustHighLats, dataInfo, times, trueSunrise)
     }
 
     return addTahajjudTime(times)
@@ -255,11 +258,12 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
   }
 
 
-  // adjust fajr, isha and maghrib for locations in higher latitudes
+  // adjust fajr, isha and maghrib for locations in higher latitudes; the night runs from sunset to trueSunrise
   private fun adjustHighLatTimes(
     method: HighLatitudeMethod,
     dateInfo: DateAndJulian,
     times: UtPrayerHours,
+    trueSunrise: Double,
   ): UtPrayerHours {
     when (method) {
       HighLatitudeMethod.None -> throw Exception("is not supported")
@@ -269,14 +273,14 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
       HighLatitudeMethod.AngleBased,
       -> {
 
-        val nightTime = timeDiff(times.sunset, times.sunrise) // sunset to sunrise
+        val nightTime = timeDiff(times.sunset, trueSunrise) // sunset to sunrise
 
         // adjust fajr
         val fajrDiff = nightPortion(dateInfo, params.fajrValue, TimeName.Fajr) * nightTime
         if (params.fajrMethod == CalcMethod.Angle
-          && (times.fajr.isNaN() || timeDiff(times.fajr, times.sunrise) > fajrDiff)
+          && (times.fajr.isNaN() || timeDiff(times.fajr, trueSunrise) > fajrDiff)
         ) {
-          times.fajr = times.sunrise - fajrDiff
+          times.fajr = trueSunrise - fajrDiff
         }
 
         // adjust isha
@@ -303,11 +307,11 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
         val modTimes = nearestLatitudeCalculator!!.calcPrayerTimes(dateInfo.date, dateInfo.timeZone)
 
         val fajrProp = (modTimes.sunrise - modTimes.fajr) / (modTimes.sunset - modTimes.sunrise)
-        val fajrDiff = (times.sunset - times.sunrise) * fajrProp
-        times.fajr = times.sunrise - fajrDiff
+        val fajrDiff = (times.sunset - trueSunrise) * fajrProp
+        times.fajr = trueSunrise - fajrDiff
 
         val ishaProp = (modTimes.isha - modTimes.sunset) / (modTimes.sunset - modTimes.sunrise)
-        val ishaDiff = (times.sunset - times.sunrise) * ishaProp
+        val ishaDiff = (times.sunset - trueSunrise) * ishaProp
         times.isha = times.sunset + ishaDiff
       }
     }
