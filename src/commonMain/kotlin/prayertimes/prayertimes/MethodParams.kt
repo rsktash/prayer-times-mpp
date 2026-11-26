@@ -9,7 +9,9 @@ data class MethodParams(
     val maghribMethod: CalcMethod,
     val maghribValue: Double,
     val ishaMethod: CalcMethod,
-    val ishaValue: Double
+    val ishaValue: Double,
+    /** The methods file's "extension" name: a second pass the library applies after the regular times; null = none, an unknown name is ignored. */
+    val extension: String? = null,
 
 ) {
     companion object {

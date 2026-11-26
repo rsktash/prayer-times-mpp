@@ -184,6 +184,42 @@ class PrayerTimesJsTest {
     assertTrue(board.zipWithNext().all { (a, b) -> a < b }, "board times must be in strict order: $board")
   }
 
+  private fun moscowIsha(extension: String?, month: Int, day: Int): Instant = Instant.fromEpochMilliseconds(
+    computePrayerTimesZoned(
+      PrayerTimeConfigJsZoned(55.7558, 37.6173, "Europe/Moscow").apply {
+        methodParams = MethodParamsJs(
+          fajrIsAngle = true, fajrValue = 18.0,
+          asrIsAngle = true, asrValue = 1,
+          maghribIsAngle = false, maghribValue = 0.0,
+          ishaIsAngle = true, ishaValue = 15.0,
+        ).apply { this.extension = extension }
+        asrJuristic = 1
+        highLatitudeMethod = "angleBased"
+        countryCode = "RU"
+        sunriseMinutes = -5.0
+        maghribMinutes = 5.0
+      },
+      2026,
+      month,
+      day,
+    ).isha.toLong(),
+  )
+
+  @Test
+  fun zonedMethodParamsCarryTheExtensionName() {
+    // The JVM's Moscow Isha with the method naming DUMRF_SUMMER (MethodExtensionTest).
+    val jvmIsha = listOf(
+      Triple(6, 15, LocalDateTime(2026, 6, 15, 23, 12)),
+      Triple(7, 15, LocalDateTime(2026, 7, 15, 23, 2)),
+      Triple(7, 30, LocalDateTime(2026, 7, 30, 22, 42)),
+    )
+    val moscow = TimeZone.of("Europe/Moscow")
+    for ((month, day, local) in jvmIsha) {
+      assertEquals(local, moscowIsha("DUMRF_SUMMER", month, day).toLocalDateTime(moscow), "DUMRF_SUMMER Isha 2026-$month-$day")
+      assertEquals(moscowIsha(null, month, day), moscowIsha("NO_SUCH_EXTENSION", month, day), "unknown name Isha 2026-$month-$day")
+    }
+  }
+
   @Test
   fun hijriHolidayMatchesTheHijriDateInfoRuleForEveryDateFrom2025To2028() {
     var date = LocalDate(2025, 1, 1)

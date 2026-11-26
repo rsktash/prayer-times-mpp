@@ -62,7 +62,10 @@ class MethodParamsJs(
   val maghribValue: Double,
   val ishaIsAngle: Boolean,
   val ishaValue: Double,
-)
+) {
+  /** The methods file's "extension" name, passed through unchanged; null = none, an unknown name is ignored. */
+  var extension: String? = null
+}
 
 /**
  * Full calculation config — a primitive mirror of the native `PrayerTimeConfig`. Construct
@@ -158,6 +161,7 @@ private fun MethodParamsJs.toCommon(): MethodParams = MethodParams(
   asrMethod = calcMethod(asrIsAngle), asrValue = asrValue,
   maghribMethod = calcMethod(maghribIsAngle), maghribValue = maghribValue,
   ishaMethod = calcMethod(ishaIsAngle), ishaValue = ishaValue,
+  extension = extension,
 )
 
 private fun MethodParams.toJs(): MethodParamsJs = MethodParamsJs(
@@ -165,7 +169,7 @@ private fun MethodParams.toJs(): MethodParamsJs = MethodParamsJs(
   asrIsAngle = asrMethod == CalcMethod.Angle, asrValue = asrValue,
   maghribIsAngle = maghribMethod == CalcMethod.Angle, maghribValue = maghribValue,
   ishaIsAngle = ishaMethod == CalcMethod.Angle, ishaValue = ishaValue,
-)
+).also { it.extension = extension }
 
 private fun highLatitude(name: String): HighLatitudeMethod = when (name.lowercase()) {
   "nearestlatitude" -> HighLatitudeMethod.NearestLatitude

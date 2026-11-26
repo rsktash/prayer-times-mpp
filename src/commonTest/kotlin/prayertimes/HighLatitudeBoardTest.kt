@@ -19,28 +19,35 @@ import kotlin.test.assertTrue
  * so a method that carries a sunrise adjustment still matches the board that measures the same way.
  *
  * Two official boards, embedded as rows so the same check runs on JVM, JS (node) and iOS:
- * - DUM RF, Moscow, every day of June and July 2026, Fajr/Sunrise/Dhuhr/Asr/Maghrib (Isha is not asserted);
+ * - DUM RF, Moscow, every day of June and July 2026, all six times, the method naming its DUMRF_SUMMER extension,
+ *   once with no high-latitude method and once with AngleBased;
  * - the Muftyat of Kazakhstan, Astana, every day of 2026, all six times.
  * A row reads: date, then Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha as HH:MM.
  */
 class HighLatitudeBoardTest {
   @Test
-  fun moscowMatchesDumRfOnEveryDayOfJuneAndJuly2026() {
-    val tz = TimeZone.of("UTC+03:00")
-    val calculator = PrayerTimeCalculator {
-      latitude = 55.7558
-      longitude = 37.6173
-      methodParams = MethodParams(
-        fajrMethod = CalcMethod.Angle, fajrValue = 18.0,
-        asrMethod = CalcMethod.Angle, asrValue = 1,
-        maghribMethod = CalcMethod.Minutes, maghribValue = 0.0,
-        ishaMethod = CalcMethod.Angle, ishaValue = 15.0,
-      )
-      asrJuristic = 1
-      adjustHighLats = HighLatitudeMethod.AngleBased
-      adjustments = PrayerAdjustments(fajr = 0.0, sunrise = -5.0, dhuhr = 0.0, asr = 0.0, maghrib = 5.0, isha = 0.0)
-    }
-    assertBoard("moscow", calculator, tz, MOSCOW_ROWS, expectedRows = 61, asserted = listOf(0, 1, 2, 3, 4))
+  fun moscowMatchesDumRfOnEveryDayOfJuneAndJuly2026WithNoHighLatitudeMethod() {
+    assertBoard("moscow-none", moscowCalculator(HighLatitudeMethod.None), TimeZone.of("UTC+03:00"), MOSCOW_ROWS, expectedRows = 61, asserted = listOf(0, 1, 2, 3, 4, 5))
+  }
+
+  @Test
+  fun moscowMatchesDumRfOnEveryDayOfJuneAndJuly2026WithAngleBased() {
+    assertBoard("moscow-angleBased", moscowCalculator(HighLatitudeMethod.AngleBased), TimeZone.of("UTC+03:00"), MOSCOW_ROWS, expectedRows = 61, asserted = listOf(0, 1, 2, 3, 4, 5))
+  }
+
+  private fun moscowCalculator(highLatitudeMethod: HighLatitudeMethod) = PrayerTimeCalculator {
+    latitude = 55.7558
+    longitude = 37.6173
+    methodParams = MethodParams(
+      fajrMethod = CalcMethod.Angle, fajrValue = 18.0,
+      asrMethod = CalcMethod.Angle, asrValue = 1,
+      maghribMethod = CalcMethod.Minutes, maghribValue = 0.0,
+      ishaMethod = CalcMethod.Angle, ishaValue = 15.0,
+      extension = "DUMRF_SUMMER",
+    )
+    asrJuristic = 1
+    adjustHighLats = highLatitudeMethod
+    adjustments = PrayerAdjustments(fajr = 0.0, sunrise = -5.0, dhuhr = 0.0, asr = 0.0, maghrib = 5.0, isha = 0.0)
   }
 
   @Test
