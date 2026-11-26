@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- `MethodParams.extension` (and `extension` on the web `MethodParamsJs`): the name of a rule too specific
+  for the method's regular settings. The library computes the regular times first, then applies the named
+  extension as a second pass. The one extension the library knows is `DUMRF_SUMMER`: from 29 April to
+  2 August it sets Isha by the summer schedule of the Spiritual Administration of Muslims of Russia (an 18°
+  night portion through June, stepping back to 15° over 36 days either side); at Moscow with `AngleBased`
+  that is up to 21 minutes later than the regular Isha. Every other time, and every other day, stays as the
+  regular pass made it.
+  An unknown name is ignored. No place's times move unless its method names an extension.
+
+### Changed
+
+- At high latitudes in summer, the high-latitude step now measures the night to the sunrise as calculated,
+  not to the sunrise with the method's sunrise minutes added. Only methods with a sunrise adjustment move,
+  and only on the days the high-latitude step sets Fajr or Isha: Fajr moves by about the adjustment plus the
+  night portion of it (about 6 minutes for a 5-minute adjustment), and Isha by the night portion of it
+  (about 1 to 2 minutes).
+
 ## 0.2.4
 
 ### Changed
