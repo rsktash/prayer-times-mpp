@@ -1,6 +1,7 @@
 package prayertimes.celestial
 
 import kotlin.time.Instant
+import prayertimes.model.TimeUtils
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -177,14 +178,14 @@ private fun moonEquatorial(jd: Double): Pair<Double, Double> { // [RA deg, dec d
 
 /** Geocentric apparent az/alt — internal, also used by the parallax test. */
 internal fun moonGeocentricAzAltForTest(latitude: Double, longitude: Double, instant: Instant): AzAlt {
-  val jd = instant.toEpochMilliseconds() / 86_400_000.0 + JD_UNIX
+  val jd = instant.toEpochMilliseconds() / TimeUtils.DAY.toDouble() + JD_UNIX
   val (alpha, delta) = moonEquatorial(jd)
   val h = greenwichMeanSiderealTimeDeg(jd) + longitude - alpha
   return equatorialToHorizontal(delta, h, latitude)
 }
 
 fun moonPosition(latitude: Double, longitude: Double, instant: Instant): MoonState {
-  val jd = instant.toEpochMilliseconds() / 86_400_000.0 + JD_UNIX
+  val jd = instant.toEpochMilliseconds() / TimeUtils.DAY.toDouble() + JD_UNIX
   val ec = moonEcliptic(jd); val dist = ec[2]
   val (alpha, delta) = moonEquatorial(jd)
   val bigH = (greenwichMeanSiderealTimeDeg(jd) + longitude - alpha).mod(360.0)

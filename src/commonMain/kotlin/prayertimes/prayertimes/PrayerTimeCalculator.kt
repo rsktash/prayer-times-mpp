@@ -522,29 +522,27 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 @OptIn(ExperimentalTime::class)
 fun UtPrayerHours.convertToDate(timeZone: TimeZone): PrayerTimes {
   val prayerTimes = PrayerTimes(timeZone = timeZone)
+  val hours = toList()
   val millis = toEpochMillis(timeZone)
   val iTimesArray = prayerTimes.toList()
 
   for (i in iTimesArray.indices) {
-    iTimesArray[i].time = Instant.fromEpochMilliseconds(millis[i].toLong())
+    iTimesArray[i].time = if (hours[i].time.isNaN()) date else Instant.fromEpochMilliseconds(millis[i].toLong())
   }
 
   return prayerTimes.apply { fromList(iTimesArray) }
 }
 
-private const val MILLIS_PER_MINUTE = 60_000.0
-private const val MILLIS_PER_DAY = 86_400_000.0
-
 /**
  * Epoch milliseconds of each time, in [IPrayerTimes.toList] order: the minute the board shows, counted from 0h UT
- * of the place's calendar day in [timeZone] and not wrapped into [0,24); a NaN time is [UtPrayerHours.date] itself.
+ * of the place's calendar day in [timeZone] and not wrapped into [0,24); a NaN time is the epoch millisecond of [UtPrayerHours.date].
  * Doubles hold these values exactly, and on JS they avoid the Long arithmetic Kotlin emulates there.
  */
 internal fun UtPrayerHours.toEpochMillis(timeZone: TimeZone): DoubleArray {
-  val utcDayStart = date.toLocalDateTime(timeZone).date.toEpochDays().toDouble() * MILLIS_PER_DAY
+  val utcDayStart = date.toLocalDateTime(timeZone).date.toEpochDays().toDouble() * TimeUtils.DAY
   fun epochMillis(hours: Double): Double =
     if (hours.isNaN()) date.toEpochMilliseconds().toDouble()
-    else utcDayStart + roundedMinute(hours) * MILLIS_PER_MINUTE
+    else utcDayStart + roundedMinute(hours) * TimeUtils.MINUTE
   return doubleArrayOf(
     epochMillis(fajr),
     epochMillis(sunrise),
