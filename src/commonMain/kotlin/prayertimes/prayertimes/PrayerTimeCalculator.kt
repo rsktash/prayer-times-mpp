@@ -522,26 +522,40 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
 @OptIn(ExperimentalTime::class)
 fun UtPrayerHours.convertToDate(timeZone: TimeZone): PrayerTimes {
   val prayerTimes = PrayerTimes(timeZone = timeZone)
-  val localDate = this.date.toLocalDateTime(timeZone).date
-  val utcDayStart = localDate.atStartOfDayIn(TimeZone.UTC)
-
-  val dTimesArray = this.toList()
+  val millis = toEpochMillis(timeZone)
   val iTimesArray = prayerTimes.toList()
 
-  for (i in dTimesArray.indices) {
-    val doubleTime = dTimesArray[i]
-    val instantTime = iTimesArray[i]
-    instantTime.time = if (doubleTime.time.isNaN()) {
-      this.date
-    } else {
-      // Round to the minute exactly as the wall-clock path did (+0.5 min, then truncate),
-      // without wrapping into [0,24).
-      val minutes = roundedMinute(doubleTime.time).toLong()
-      utcDayStart.plus(minutes.minutes)
-    }
+  for (i in iTimesArray.indices) {
+    iTimesArray[i].time = Instant.fromEpochMilliseconds(millis[i].toLong())
   }
 
   return prayerTimes.apply { fromList(iTimesArray) }
+}
+
+private const val MILLIS_PER_MINUTE = 60_000.0
+private const val MILLIS_PER_DAY = 86_400_000.0
+
+/**
+ * Epoch milliseconds of each time, in [IPrayerTimes.toList] order: the minute the board shows, counted from 0h UT
+ * of the place's calendar day in [timeZone] and not wrapped into [0,24); a NaN time is [UtPrayerHours.date] itself.
+ * Doubles hold these values exactly, and on JS they avoid the Long arithmetic Kotlin emulates there.
+ */
+internal fun UtPrayerHours.toEpochMillis(timeZone: TimeZone): DoubleArray {
+  val utcDayStart = date.toLocalDateTime(timeZone).date.toEpochDays().toDouble() * MILLIS_PER_DAY
+  fun epochMillis(hours: Double): Double =
+    if (hours.isNaN()) date.toEpochMilliseconds().toDouble()
+    else utcDayStart + roundedMinute(hours) * MILLIS_PER_MINUTE
+  return doubleArrayOf(
+    epochMillis(fajr),
+    epochMillis(sunrise),
+    epochMillis(duha),
+    epochMillis(dhuhr),
+    epochMillis(asr),
+    epochMillis(sunset),
+    epochMillis(maghrib),
+    epochMillis(isha),
+    epochMillis(tahajjud),
+  )
 }
 
 

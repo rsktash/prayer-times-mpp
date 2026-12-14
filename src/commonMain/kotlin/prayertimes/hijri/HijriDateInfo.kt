@@ -12,7 +12,7 @@ data class HijriDateInfo(
   val holiday: HijriHoliday? = getHoliday(month, day, date.dayOfWeek.isoDayNumber)
 }
 
-private fun getHoliday(month: Int, day: Int, dayOfWeek: Int): HijriHoliday? =
+internal fun getHoliday(month: Int, day: Int, dayOfWeek: Int): HijriHoliday? =
   when {
     month == 1 && day == 1 ->
       HijriHoliday.HijriNewYear

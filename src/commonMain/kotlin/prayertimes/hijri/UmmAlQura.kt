@@ -1,7 +1,6 @@
 package prayertimes.hijri
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
 
 /**
  * Umm al-Qura (official Saudi) Islamic calendar — pure Kotlin, identical on every platform
@@ -72,11 +71,15 @@ object UmmAlQura {
 
   /** Proleptic-ISO Gregorian date -> Umm al-Qura [HijriDate]. */
   fun fromGregorian(year: Int, month: Int, day: Int): HijriDate {
-    val ld = LocalDate(year, month, day)
     // kotlinx-datetime 0.7 changed toEpochDays() from Int to Long; epoch-day range
-    // fits comfortably in Int for all supported calendar dates.
-    return fromEpochDay(ld.toEpochDays().toInt(), ld.dayOfWeek.isoDayNumber)
+    // fits comfortably in Int for all supported calendar dates. It is read once: on JS each
+    // read is emulated Long arithmetic, so the day of week comes from the Int.
+    val epochDay = LocalDate(year, month, day).toEpochDays().toInt()
+    return fromEpochDay(epochDay, isoDayOfWeek(epochDay))
   }
+
+  /** ISO day of week, 1 = Monday .. 7 = Sunday; epoch day 0 (1970-01-01) was a Thursday. */
+  private fun isoDayOfWeek(epochDay: Int): Int = (epochDay + 3).mod(7) + 1
 
   /** Days since 1970-01-01 (proleptic ISO) -> Umm al-Qura [HijriDate]. */
   fun fromEpochDay(epochDay: Int, isoDayOfWeek: Int): HijriDate {

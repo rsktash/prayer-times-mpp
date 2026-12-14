@@ -4,18 +4,17 @@ package prayertimes
 
 import kotlinx.datetime.FixedOffsetTimeZone
 import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
 import prayertimes.model.HighLatitudeMethod
-import prayertimes.hijri.HijriDateInfo
+import prayertimes.hijri.getHoliday
 import prayertimes.hijri.UmmAlQura
 import prayertimes.prayertimes.CalcMethod
 import prayertimes.prayertimes.MethodParams
 import prayertimes.prayertimes.PrayerTimeCalculator
-import prayertimes.prayertimes.convertToDate
+import prayertimes.prayertimes.toEpochMillis
 import prayertimes.celestial.moonPosition as moonPositionCore
 import prayertimes.celestial.qiblaBearing as qiblaBearingCore
 import prayertimes.celestial.sunPosition as sunPositionCore
@@ -277,18 +276,8 @@ fun computePrayerTimesZoned(
     maghribMinutes = config.maghribMinutes
     ishaMinutes = config.ishaMinutes
   }
-  val t = calc.calcPrayerTimes(date, tz).convertToDate(tz)
-  return PrayerTimesJsInstants(
-    t.fajr.toEpochMilliseconds().toDouble(),
-    t.sunrise.toEpochMilliseconds().toDouble(),
-    t.duha.toEpochMilliseconds().toDouble(),
-    t.dhuhr.toEpochMilliseconds().toDouble(),
-    t.asr.toEpochMilliseconds().toDouble(),
-    t.sunset.toEpochMilliseconds().toDouble(),
-    t.maghrib.toEpochMilliseconds().toDouble(),
-    t.isha.toEpochMilliseconds().toDouble(),
-    t.tahajjud.toEpochMilliseconds().toDouble(),
-  )
+  val t = calc.calcPrayerTimes(date, tz).toEpochMillis(tz)
+  return PrayerTimesJsInstants(t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8])
 }
 
 /**
@@ -313,8 +302,7 @@ class HijriDateJs(
 @JsExport
 fun gregorianToHijri(year: Int, month: Int, day: Int): HijriDateJs {
   val h = UmmAlQura.fromGregorian(year, month, day)
-  val holiday = HijriDateInfo(LocalDate(year, month, day), h.year, h.month, h.day).holiday?.name
-  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek, holiday)
+  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek, getHoliday(h.month, h.day, h.dayOfWeek)?.name)
 }
 
 /** Sun/moon horizontal position: azimuth (0=N, clockwise) + altitude, degrees. */
