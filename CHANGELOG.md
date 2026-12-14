@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+### Changed
+
+- The JavaScript build computes a day's prayer times and its Hijri date about twice as fast: the per-day path no
+  longer builds its instants through Kotlin's emulated 64-bit numbers. Every computed time and date is the same as
+  in 0.3.0 on every platform.
+
 ## 0.3.0
 
 ### Added
