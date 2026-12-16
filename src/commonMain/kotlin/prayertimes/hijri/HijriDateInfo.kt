@@ -20,7 +20,7 @@ internal fun getHoliday(month: Int, day: Int, dayOfWeek: Int): HijriHoliday? =
     month == 1 && day == 10 ->
       HijriHoliday.Ashura
 
-    month == 3 && (day == 9 || day == 12) ->
+    month == 3 && day == 12 ->
       HijriHoliday.Mawlid
 
     month == 7 && (dayOfWeek == 4 && day < 7) ->
