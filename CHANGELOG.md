@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+### Changed
+
+- `HijriDate.getHoliday()` now answers from the same holy-day rule as `HijriDateInfo`, so every caller sees
+  the same holy days. Callers of `HijriDate.getHoliday()` see two changes: an ordinary Friday is no longer
+  answered as `Juma` (it answers null), and the first of Ramadan now answers `Ramadan`.
+- Mawlid is marked on 12 Rabi' al-Awwal only; 9 Rabi' al-Awwal is no longer a holy day. Every caller sees this,
+  `HijriDate` and `HijriDateInfo` alike, on every platform.
+- `HijriCalendar`'s `adjustment` now moves the Hijri date: the result is the Umm al-Qura date of the civil date
+  plus `adjustment` days, so month and year roll over correctly, and the weekday stays that of the civil date.
+  Before, the adjustment was accepted and ignored. Callers passing 0 (the default) see no change.
+
 ## 0.3.1
 
 ### Changed
