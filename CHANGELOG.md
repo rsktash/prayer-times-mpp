@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- `hijriDate(gregorian, monthStarts, shift)`: the Hijri date of a civil day counted from an authority's published
+  month starts (`HijriMonthStart`: Hijri year, month and the civil day 1), with Umm al-Qura for every month that
+  has none. An unannounced month start moves only as far as needed to keep each month 29 or 30 days, forward
+  after an announced start and backward before one; announced starts never move. `shift` then moves the result
+  as `HijriCalendar`'s `adjustment` does, and the weekday stays that of the civil day. With no month starts the
+  result equals `HijriCalendar(gregorian, adjustment = shift)`.
+- `HijriDate.confirmed`: true when the date's month began on a published start. It defaults to false, so
+  existing callers see no change.
+- `isHijriDateExpected(date, today, announcedMonths)`: whether a date of `hijriDate` is only expected: its
+  month is one the authority announces, its start is not yet published, and the month has not ended before
+  `today`.
+- The web build exports `hijriDate`, `isHijriDateExpected` and `calculatedHijriMonthStart(year, month)` (Umm
+  al-Qura's day 1 of a Hijri month as `YYYY-MM-DD`), with `HijriMonthStartJs` and a `confirmed` field on
+  `HijriDateJs` (false from `gregorianToHijri`).
+
 ## 0.4.0
 
 ### Changed
