@@ -49,9 +49,9 @@ class HijriConversionJsTest {
     for (year in 1437..1450) {
       for (month in 1..12) {
         val start = calculatedHijriMonthStart(year, month)
-        val first = convert(start, emptyArray(), 0)
+        val first = calculated(start)
         assertEquals(listOf(year, month, 1), listOf(first.year, first.month, first.day), "$year/$month starts on $start")
-        val before = convert(shiftIso(start, -1), emptyArray(), 0)
+        val before = calculated(shiftIso(start, -1))
         val (beforeYear, beforeMonth) = if (month == 1) (year - 1) to 12 else year to (month - 1)
         assertEquals(listOf(beforeYear, beforeMonth), listOf(before.year, before.month), "the day before $start")
         val beforeStart = calculatedHijriMonthStart(beforeYear, beforeMonth)
@@ -76,6 +76,11 @@ class HijriConversionJsTest {
   private fun convert(iso: String, starts: Array<HijriMonthStartJs>, shift: Int): HijriDateJs {
     val (y, m, d) = iso.split('-').map(String::toInt)
     return hijriDate(y, m, d, starts, shift)
+  }
+
+  private fun calculated(iso: String): HijriDateJs {
+    val (y, m, d) = iso.split('-').map(String::toInt)
+    return gregorianToHijri(y, m, d)
   }
 
   private fun shiftIso(iso: String, days: Int): String {
