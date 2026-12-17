@@ -69,6 +69,21 @@ object UmmAlQura {
   private fun monthLength(year: Int, month: Int): Int =
     29 + ((MONTH_BITS[year - MIN_YEAR] ushr (12 - month)) and 1)
 
+  /** Months in the table, 1 Muharram [MIN_YEAR] .. Dhul-Hijjah [MAX_YEAR]. */
+  internal const val MONTH_COUNT = (MAX_YEAR - MIN_YEAR + 1) * 12
+
+  /** Months from 1 Muharram [MIN_YEAR] to the start of [month] of [year]. */
+  internal fun monthIndex(year: Int, month: Int): Int = (year - MIN_YEAR) * 12 + month - 1
+
+  /** Epoch day of day 1 of the month [index] (see [monthIndex]); [MONTH_COUNT] gives the day after the table. */
+  internal fun monthStartEpochDay(index: Int): Int {
+    require(index in 0..MONTH_COUNT) { "Hijri month index $index outside 0..$MONTH_COUNT" }
+    val year = MIN_YEAR + index / 12
+    var days = YEAR_OFFSET[index / 12]
+    for (m in 1..index % 12) days += monthLength(year, m)
+    return EPOCH_DAY + days
+  }
+
   /** Proleptic-ISO Gregorian date -> Umm al-Qura [HijriDate]. */
   fun fromGregorian(year: Int, month: Int, day: Int): HijriDate {
     // Every supported date's epoch day fits in an Int. It is read once: on JS each read is
@@ -116,8 +131,6 @@ object UmmAlQura {
   fun toEpochDay(year: Int, month: Int, day: Int): Int {
     require(year in MIN_YEAR..MAX_YEAR) { "Hijri year $year outside $MIN_YEAR..$MAX_YEAR" }
     require(month in 1..12) { "Hijri month $month outside 1..12" }
-    var days = YEAR_OFFSET[year - MIN_YEAR]
-    for (m in 1 until month) days += monthLength(year, m)
-    return EPOCH_DAY + days + (day - 1)
+    return monthStartEpochDay(monthIndex(year, month)) + (day - 1)
   }
 }
