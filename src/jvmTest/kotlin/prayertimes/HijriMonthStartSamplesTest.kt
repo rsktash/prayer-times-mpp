@@ -22,6 +22,7 @@ class HijriMonthStartSamplesTest {
     val case: String,
     val gregorian: LocalDate,
     val shift: Int,
+    val today: LocalDate?,
     val monthStarts: List<HijriMonthStart>,
     val announcedMonths: List<Int>,
     val year: Int,
@@ -37,7 +38,8 @@ class HijriMonthStartSamplesTest {
     println("hijri month start sample rows: ${rows.size}")
     val failures = rows.mapNotNull { row ->
       val h = hijriDate(row.gregorian, row.monthStarts, row.shift)
-      val got = listOf(h.year, h.month, h.day, h.confirmed, isHijriDateExpected(h, row.announcedMonths))
+      val today = row.today?.let { hijriDate(it, row.monthStarts, row.shift) } ?: h
+      val got = listOf(h.year, h.month, h.day, h.confirmed, isHijriDateExpected(h, today, row.announcedMonths))
       val want = listOf(row.year, row.month, row.day, row.confirmed, row.expected)
       if (got != want) "${row.case} ${row.gregorian} shift ${row.shift}: got $got, want $want" else null
     }
@@ -92,19 +94,29 @@ class HijriMonthStartSamplesTest {
   }
 
   @Test
-  fun everyWalkedDayIsExpectedExactlyInAnAnnouncedMonthWithNoPublishedStart() {
+  fun everyWalkedDayIsExpectedExactlyInAnAnnouncedMonthWithNoPublishedStartThatHasNotEnded() {
     var walked = 0
     val bad = mutableListOf<String>()
-    rows().map { it.monthStarts to it.announcedMonths }.distinct().forEach { (starts, announced) ->
+    rows().map { Triple(it.monthStarts, it.announcedMonths, it.today) }.distinct().forEach { (starts, announced, askedOn) ->
       val published = starts.map { it.year to it.month }.toSet()
-      val first = (starts.minOfOrNull { it.gregorian.toEpochDays() } ?: LocalDate(2026, 2, 17).toEpochDays()) - 400
-      val last = (starts.maxOfOrNull { it.gregorian.toEpochDays() } ?: LocalDate(2026, 2, 17).toEpochDays()) + 400
+      val anchor = LocalDate(2026, 2, 17).toEpochDays()
+      val first = (starts.minOfOrNull { it.gregorian.toEpochDays() } ?: anchor) - 400
+      val last = (starts.maxOfOrNull { it.gregorian.toEpochDays() } ?: anchor) + 400
+      val lastDayOfMonth = mutableMapOf<Pair<Int, Int>, Long>()
+      for (epochDay in first..last) {
+        val h = hijriDate(LocalDate.fromEpochDays(epochDay), starts, 0)
+        lastDayOfMonth[h.year to h.month] = epochDay
+      }
       for (epochDay in first..last) {
         val day = LocalDate.fromEpochDays(epochDay)
         val h = hijriDate(day, starts, 0)
-        val want = h.month in announced && (h.year to h.month) !in published
-        if (isHijriDateExpected(h, announced) != want) bad += "$starts $announced $day: expected should be $want"
-        if (announced.isEmpty() && isHijriDateExpected(h, announced)) bad += "$starts $day is expected with no announced months"
+        val todayDay = askedOn ?: day
+        val today = hijriDate(todayDay, starts, 0)
+        val ended = lastDayOfMonth.getValue(h.year to h.month) < todayDay.toEpochDays()
+        val want = h.month in announced && (h.year to h.month) !in published && !ended
+        val got = isHijriDateExpected(h, today, announced)
+        if (got != want) bad += "$starts $announced today $todayDay $day: expected should be $want"
+        if (announced.isEmpty() && got) bad += "$starts $day is expected with no announced months"
         walked++
       }
     }
@@ -153,15 +165,16 @@ class HijriMonthStartSamplesTest {
       case = m[1],
       gregorian = LocalDate.parse(m[2]),
       shift = m[3].toInt(),
-      monthStarts = START.findAll(m[4]).map { s ->
+      today = m[4].takeIf { it.isNotEmpty() }?.let(LocalDate::parse),
+      monthStarts = START.findAll(m[5]).map { s ->
         HijriMonthStart(s.groupValues[1].toInt(), s.groupValues[2].toInt(), LocalDate.parse(s.groupValues[3]))
       }.toList(),
-      announcedMonths = m[5].split(',').filter { it.isNotEmpty() }.map(String::toInt),
-      year = m[6].toInt(),
-      month = m[7].toInt(),
-      day = m[8].toInt(),
-      confirmed = m[9].toBooleanStrict(),
-      expected = m[10].toBooleanStrict(),
+      announcedMonths = m[6].split(',').filter { it.isNotEmpty() }.map(String::toInt),
+      year = m[7].toInt(),
+      month = m[8].toInt(),
+      day = m[9].toInt(),
+      confirmed = m[10].toBooleanStrict(),
+      expected = m[11].toBooleanStrict(),
     )
   }
 
@@ -169,7 +182,7 @@ class HijriMonthStartSamplesTest {
     val CASE_KIND = Regex("""^"(\w+)":""")
     val START = Regex("""\{"year":(\d+),"month":(\d+),"gregorian":"([\d-]+)"\}""")
     val ROW = Regex(
-      """\{"case":"(\w+)","gregorian":"([\d-]+)","shift":(-?\d+),"monthStarts":\[(.*?)\],(?:"announcedMonths":\[([\d,]*)\],)?""" +
+      """\{"case":"(\w+)","gregorian":"([\d-]+)","shift":(-?\d+),(?:"today":"([\d-]+)",)?"monthStarts":\[(.*?)\],(?:"announcedMonths":\[([\d,]*)\],)?""" +
         """"superseded":\[.*?\],"hijri":\{"year":(\d+),"month":(\d+),"day":(\d+)\},"confirmed":(true|false),"expected":(true|false)\}""",
     )
   }

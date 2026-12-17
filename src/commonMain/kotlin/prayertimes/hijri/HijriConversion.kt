@@ -64,8 +64,11 @@ fun hijriDate(gregorian: LocalDate, monthStarts: List<HijriMonthStart>, shift: I
 
 /**
  * Whether [date], a result of [hijriDate], is only expected: the followed authority announces its
- * Hijri month ([announcedMonths], 1..12) and the month's start is not yet published, so the date is
- * not [HijriDate.confirmed]. With no announced months it is always false.
+ * Hijri month ([announcedMonths], 1..12), the month's start is not yet published (the date is not
+ * [HijriDate.confirmed]) and the month has not ended before [today], the asker's own [hijriDate].
+ * A month that has ended without a published start is a gap in the history, shown as calculated.
+ * With no announced months it is always false.
  */
-fun isHijriDateExpected(date: HijriDate, announcedMonths: Collection<Int>): Boolean =
-  date.month in announcedMonths && !date.confirmed
+fun isHijriDateExpected(date: HijriDate, today: HijriDate, announcedMonths: Collection<Int>): Boolean =
+  date.month in announcedMonths && !date.confirmed &&
+    date.year * 12 + date.month >= today.year * 12 + today.month

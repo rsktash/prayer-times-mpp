@@ -7,12 +7,13 @@
       "case": "The kind of case the row covers; one of the keys of cases.",
       "gregorian": "The civil day the person lives in, ISO 8601.",
       "shift": "The person's Hijri date setting: 0 as the authority's calendar gives it; +1 the month began a day earlier (the Hijri day is one more); -1 the month began a day later (one less). The Hijri date is that of gregorian + shift days in the calendar the month starts give.",
+      "today": "The civil day the person asks on, ISO 8601, for the expected label only; absent means the day of gregorian itself. Its Hijri date, in the same month starts and shift, is what isHijriDateExpected gets as today.",
       "monthStarts": "The authority's published month starts fed to the conversion: year and month (1 Muharram .. 12 Dhul-Hijjah) of the Hijri month and gregorian, the civil day that month began. At most one per Hijri month; empty means no authority.",
       "announcedMonths": "The Hijri months (1..12) the followed authority announces; absent means none (a person on the calculated calendar, or an authority that announces none). Never fed to hijriDate; read only by isHijriDateExpected.",
       "superseded": "Earlier published starts that a later announcement replaced, recorded for the reader only; they are never fed to the conversion. Empty on every row but the superseded correction's.",
       "hijri": "The Hijri year, month and day the conversion gives.",
       "confirmed": "Whether the month of hijri began on an announced start (true) or only on the calculated one (false), after the shift is applied.",
-      "expected": "What isHijriDateExpected(hijriDate, announcedMonths) answers: true exactly when announcedMonths holds the Hijri month of hijri and that date is not confirmed; always false with no announced months."
+      "expected": "What isHijriDateExpected(hijriDate, today, announcedMonths) answers: true exactly when announcedMonths holds the Hijri month of hijri, that date is not confirmed, and that month has not ended before today; always false with no announced months."
     },
     "cases": {
       "announcedLate": "A month announced to begin a day after Umm al-Qura's day 1; both neighbouring months stay 29 or 30 days.",
@@ -27,6 +28,7 @@
       "shiftOnTop": "The person's +1 or -1 applied on top of an announced calendar, across the announced month's first and last days.",
       "emptyTable": "No month starts: the date is Umm al-Qura's for gregorian + shift, not confirmed, as with no authority.",
       "announcedNoStart": "An announced month whose start is not yet published: days of it are expected.",
+      "endedAnnouncedMonth": "An announced month with no published start that ended before today: a gap in the imported history, shown as calculated, so not expected; the same day asked while the month is still running is expected.",
       "announcedWithStart": "The same announced month with its start published: its days are confirmed, not expected.",
       "notAnnounced": "A month the authority does not announce: its days are never expected, whether or not it follows an announced month.",
       "noAnnouncedMonths": "No announced months: no day is expected, even in a month an authority would announce.",
@@ -113,6 +115,8 @@
     {"case":"noAnnouncedMonths","gregorian":"2026-03-20","shift":0,"monthStarts":[{"year":1447,"month":9,"gregorian":"2026-02-19"}],"superseded":[],"hijri":{"year":1447,"month":10,"day":1},"confirmed":false,"expected":false},
     {"case":"noAnnouncedMonths","gregorian":"2026-03-25","shift":0,"monthStarts":[{"year":1447,"month":9,"gregorian":"2026-02-19"}],"superseded":[],"hijri":{"year":1447,"month":10,"day":6},"confirmed":false,"expected":false},
     {"case":"shiftIntoAnnounced","gregorian":"2026-03-19","shift":1,"monthStarts":[{"year":1447,"month":9,"gregorian":"2026-02-19"}],"announcedMonths":[9,10,12],"superseded":[],"hijri":{"year":1447,"month":10,"day":1},"confirmed":false,"expected":true},
-    {"case":"shiftIntoAnnounced","gregorian":"2026-03-24","shift":1,"monthStarts":[{"year":1447,"month":9,"gregorian":"2026-02-19"}],"announcedMonths":[9,10,12],"superseded":[],"hijri":{"year":1447,"month":10,"day":6},"confirmed":false,"expected":true}
+    {"case":"shiftIntoAnnounced","gregorian":"2026-03-24","shift":1,"monthStarts":[{"year":1447,"month":9,"gregorian":"2026-02-19"}],"announcedMonths":[9,10,12],"superseded":[],"hijri":{"year":1447,"month":10,"day":6},"confirmed":false,"expected":true},
+    {"case":"endedAnnouncedMonth","gregorian":"2026-03-25","shift":0,"today":"2026-05-01","monthStarts":[{"year":1447,"month":9,"gregorian":"2026-02-19"}],"announcedMonths":[9,10,12],"superseded":[],"hijri":{"year":1447,"month":10,"day":6},"confirmed":false,"expected":false},
+    {"case":"endedAnnouncedMonth","gregorian":"2026-03-25","shift":0,"today":"2026-04-10","monthStarts":[{"year":1447,"month":9,"gregorian":"2026-02-19"}],"announcedMonths":[9,10,12],"superseded":[],"hijri":{"year":1447,"month":10,"day":6},"confirmed":false,"expected":true}
   ]
 }
