@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalTime
 import prayertimes.hijri.HijriCalendar
 import prayertimes.hijri.HijriMonthStart
 import prayertimes.hijri.hijriDate
+import prayertimes.hijri.isHijriDateExpected
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,10 +23,12 @@ class HijriMonthStartSamplesTest {
     val gregorian: LocalDate,
     val shift: Int,
     val monthStarts: List<HijriMonthStart>,
+    val announcedMonths: List<Int>,
     val year: Int,
     val month: Int,
     val day: Int,
     val confirmed: Boolean,
+    val expected: Boolean,
   )
 
   @Test
@@ -34,8 +37,8 @@ class HijriMonthStartSamplesTest {
     println("hijri month start sample rows: ${rows.size}")
     val failures = rows.mapNotNull { row ->
       val h = hijriDate(row.gregorian, row.monthStarts, row.shift)
-      val got = listOf(h.year, h.month, h.day, h.confirmed)
-      val want = listOf(row.year, row.month, row.day, row.confirmed)
+      val got = listOf(h.year, h.month, h.day, h.confirmed, isHijriDateExpected(h, row.announcedMonths))
+      val want = listOf(row.year, row.month, row.day, row.confirmed, row.expected)
       if (got != want) "${row.case} ${row.gregorian} shift ${row.shift}: got $got, want $want" else null
     }
     assertTrue(failures.isEmpty(), failures.joinToString("\n"))
@@ -89,6 +92,28 @@ class HijriMonthStartSamplesTest {
   }
 
   @Test
+  fun everyWalkedDayIsExpectedExactlyInAnAnnouncedMonthWithNoPublishedStart() {
+    var walked = 0
+    val bad = mutableListOf<String>()
+    rows().map { it.monthStarts to it.announcedMonths }.distinct().forEach { (starts, announced) ->
+      val published = starts.map { it.year to it.month }.toSet()
+      val first = (starts.minOfOrNull { it.gregorian.toEpochDays() } ?: LocalDate(2026, 2, 17).toEpochDays()) - 400
+      val last = (starts.maxOfOrNull { it.gregorian.toEpochDays() } ?: LocalDate(2026, 2, 17).toEpochDays()) + 400
+      for (epochDay in first..last) {
+        val day = LocalDate.fromEpochDays(epochDay)
+        val h = hijriDate(day, starts, 0)
+        val want = h.month in announced && (h.year to h.month) !in published
+        if (isHijriDateExpected(h, announced) != want) bad += "$starts $announced $day: expected should be $want"
+        if (announced.isEmpty() && isHijriDateExpected(h, announced)) bad += "$starts $day is expected with no announced months"
+        walked++
+      }
+    }
+    println("days walked for the expected rule: $walked")
+    assertTrue(walked > 0, "days were walked")
+    assertTrue(bad.isEmpty(), bad.take(20).joinToString("\n"))
+  }
+
+  @Test
   fun withNoStartsEveryDayIsTodaysHijriCalendarDate() {
     var date = LocalDate(2016, 1, 1)
     val last = LocalDate(2030, 12, 31)
@@ -131,10 +156,12 @@ class HijriMonthStartSamplesTest {
       monthStarts = START.findAll(m[4]).map { s ->
         HijriMonthStart(s.groupValues[1].toInt(), s.groupValues[2].toInt(), LocalDate.parse(s.groupValues[3]))
       }.toList(),
-      year = m[5].toInt(),
-      month = m[6].toInt(),
-      day = m[7].toInt(),
-      confirmed = m[8].toBooleanStrict(),
+      announcedMonths = m[5].split(',').filter { it.isNotEmpty() }.map(String::toInt),
+      year = m[6].toInt(),
+      month = m[7].toInt(),
+      day = m[8].toInt(),
+      confirmed = m[9].toBooleanStrict(),
+      expected = m[10].toBooleanStrict(),
     )
   }
 
@@ -142,8 +169,8 @@ class HijriMonthStartSamplesTest {
     val CASE_KIND = Regex("""^"(\w+)":""")
     val START = Regex("""\{"year":(\d+),"month":(\d+),"gregorian":"([\d-]+)"\}""")
     val ROW = Regex(
-      """\{"case":"(\w+)","gregorian":"([\d-]+)","shift":(-?\d+),"monthStarts":\[(.*?)\],""" +
-        """"superseded":\[.*?\],"hijri":\{"year":(\d+),"month":(\d+),"day":(\d+)\},"confirmed":(true|false)\}""",
+      """\{"case":"(\w+)","gregorian":"([\d-]+)","shift":(-?\d+),"monthStarts":\[(.*?)\],(?:"announcedMonths":\[([\d,]*)\],)?""" +
+        """"superseded":\[.*?\],"hijri":\{"year":(\d+),"month":(\d+),"day":(\d+)\},"confirmed":(true|false),"expected":(true|false)\}""",
     )
   }
 }

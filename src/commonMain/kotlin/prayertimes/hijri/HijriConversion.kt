@@ -61,3 +61,11 @@ fun hijriDate(gregorian: LocalDate, monthStarts: List<HijriMonthStart>, shift: I
     confirmed = month in announced,
   )
 }
+
+/**
+ * Whether [date], a result of [hijriDate], is only expected: the followed authority announces its
+ * Hijri month ([announcedMonths], 1..12) and the month's start is not yet published, so the date is
+ * not [HijriDate.confirmed]. With no announced months it is always false.
+ */
+fun isHijriDateExpected(date: HijriDate, announcedMonths: Collection<Int>): Boolean =
+  date.month in announcedMonths && !date.confirmed
