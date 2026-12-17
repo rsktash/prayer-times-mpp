@@ -10,7 +10,8 @@ import kotlin.test.assertTrue
 /**
  * The JS-exported Hijri conversion, the "expected" rule and the calculated month start, against the
  * shared sample `hijri-month-start-samples.json` read by path through node's fs. The file is read
- * line by line: each row sits on its own line.
+ * line by line: each row sits on its own line. A browser has no file system, so the browser run
+ * skips it; the node run covers the exports.
  */
 class HijriConversionJsTest {
   private class Row(
@@ -29,6 +30,7 @@ class HijriConversionJsTest {
 
   @Test
   fun everySampleRowGivesItsHijriDateConfirmedAndExpectedThroughTheExports() {
+    if (js("typeof process === 'undefined' || !process.versions || !process.versions.node") as Boolean) return
     val rows = rows()
     println("hijri sample rows through the exports: ${rows.size}")
     assertTrue(rows.isNotEmpty(), "the sample has rows")
@@ -109,8 +111,9 @@ class HijriConversionJsTest {
   }
 
   private fun sampleLines(): List<String> {
-    val fs = js("require('fs')")
-    val path = js("require('path')")
+    val nodeRequire = js("eval('require')")
+    val fs = nodeRequire("fs")
+    val path = nodeRequire("path")
     var dir: String = js("process.cwd()") as String
     while (true) {
       val candidate = path.join(dir, "src", "commonTest", "resources", "hijri-month-start-samples.json") as String
