@@ -3,6 +3,7 @@
 package prayertimes
 
 import kotlinx.datetime.FixedOffsetTimeZone
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -10,6 +11,10 @@ import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
 import prayertimes.model.HighLatitudeMethod
 import prayertimes.hijri.getHoliday
+import prayertimes.hijri.HijriDate
+import prayertimes.hijri.HijriMonthStart
+import prayertimes.hijri.hijriDate as convertHijriDate
+import prayertimes.hijri.isHijriDateExpected as hijriDateIsExpected
 import prayertimes.hijri.UmmAlQura
 import prayertimes.prayertimes.CalcMethod
 import prayertimes.prayertimes.MethodParams
@@ -281,8 +286,10 @@ fun computePrayerTimesZoned(
 }
 
 /**
- * A Hijri (Umm al-Qura) date; [dayOfWeek] is ISO (1 = Monday .. 7 = Sunday). [holiday] is the
+ * A Hijri date; [dayOfWeek] is ISO (1 = Monday .. 7 = Sunday). [holiday] is the
  * `HijriHoliday` entry name the app's calendar (`HijriDateInfo`) gives this date, or null.
+ * [confirmed] is true when the date's month began on an announced month start; [gregorianToHijri]
+ * never gives true.
  */
 @JsExport
 class HijriDateJs(
@@ -291,7 +298,12 @@ class HijriDateJs(
   val day: Int,
   val dayOfWeek: Int,
   val holiday: String?,
+  val confirmed: Boolean = false,
 )
+
+/** An authority's published day 1 of one Hijri month; [gregorian] is the civil day it began, `YYYY-MM-DD`. */
+@JsExport
+class HijriMonthStartJs(val year: Int, val month: Int, val gregorian: String)
 
 /**
  * Convert a proleptic-Gregorian date to the Umm al-Qura (official Saudi) Hijri date.
@@ -304,6 +316,34 @@ fun gregorianToHijri(year: Int, month: Int, day: Int): HijriDateJs {
   val h = UmmAlQura.fromGregorian(year, month, day)
   return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek, getHoliday(h.month, h.day, h.dayOfWeek)?.name)
 }
+
+/**
+ * The Hijri date of the civil day [year]-[month]-[day] under an authority's announced [monthStarts]
+ * (at most one per Hijri month; empty = none) and the person's own [shift] in days: the same
+ * conversion the apps run. The weekday is that of the civil day.
+ */
+@JsExport
+fun hijriDate(year: Int, month: Int, day: Int, monthStarts: Array<HijriMonthStartJs>, shift: Int): HijriDateJs {
+  val starts = monthStarts.map { HijriMonthStart(it.year, it.month, LocalDate.parse(it.gregorian)) }
+  val h = convertHijriDate(LocalDate(year, month, day), starts, shift)
+  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek, getHoliday(h.month, h.day, h.dayOfWeek)?.name, h.confirmed)
+}
+
+/**
+ * Whether [date], a result of [hijriDate], is only expected: the followed authority announces its
+ * Hijri month ([announcedMonths], 1..12), the month's start is not yet published and the month has
+ * not ended before [today], the asker's own [hijriDate] result. The apps' rule.
+ */
+@JsExport
+fun isHijriDateExpected(date: HijriDateJs, today: HijriDateJs, announcedMonths: Array<Int>): Boolean =
+  hijriDateIsExpected(date.toHijriDate(), today.toHijriDate(), announcedMonths.toList())
+
+private fun HijriDateJs.toHijriDate() = HijriDate(year, month, day, dayOfWeek, confirmed)
+
+/** Umm al-Qura's calculated civil day 1 of Hijri [year] / [month] (1..12), `YYYY-MM-DD`. */
+@JsExport
+fun calculatedHijriMonthStart(year: Int, month: Int): String =
+  LocalDate.fromEpochDays(UmmAlQura.toEpochDay(year, month, 1)).toString()
 
 /** Sun/moon horizontal position: azimuth (0=N, clockwise) + altitude, degrees. */
 @JsExport
