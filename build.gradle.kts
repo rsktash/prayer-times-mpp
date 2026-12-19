@@ -10,7 +10,24 @@ plugins {
 }
 
 group = "io.github.rsktash"
-version = "0.5.0"
+version = "0.6.0"
+
+// The Hijri sample's lines as a Kotlin source: tests in a browser or on an iOS simulator cannot open a file of this checkout.
+val hijriSampleSource by tasks.registering {
+  val sample = layout.projectDirectory.file("src/commonTest/resources/hijri-month-start-samples.json").asFile
+  val sourceDir = layout.buildDirectory.dir("generated/hijriSample/commonTest/kotlin")
+  inputs.file(sample)
+  outputs.dir(sourceDir)
+  doLast {
+    val lines = sample.readLines().joinToString("") { line ->
+      val literal = line.trim().replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$")
+      "  \"$literal\",\n"
+    }
+    sourceDir.get().asFile.resolve("HijriSampleLines.kt").writeText(
+      "package prayertimes\n\n/** The lines of hijri-month-start-samples.json, trimmed. */\ninternal val HIJRI_SAMPLE_LINES = listOf(\n$lines)\n"
+    )
+  }
+}
 
 kotlin {
   androidLibrary {
@@ -52,6 +69,7 @@ kotlin {
       }
     }
     val commonTest by getting {
+      kotlin.srcDir(hijriSampleSource)
       dependencies {
         implementation(kotlin("test"))
       }

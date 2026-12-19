@@ -143,13 +143,8 @@ class HijriMonthStartSamplesTest {
     println("empty start list matched HijriCalendar on $checked day-shift pairs")
   }
 
-  private fun lines(): List<String> =
-    checkNotNull(javaClass.getResourceAsStream("/hijri-month-start-samples.json")) {
-      "hijri-month-start-samples.json must be available on the test classpath"
-    }.bufferedReader().use { it.readLines() }.map(String::trim)
-
   private fun headerCaseKinds(): List<String> {
-    val lines = lines()
+    val lines = HIJRI_SAMPLE_LINES
     val open = lines.indexOf("\"cases\": {")
     check(open >= 0) { "the header has a cases object" }
     return lines.drop(open + 1).takeWhile { !it.startsWith("}") }.map { line ->
@@ -157,7 +152,7 @@ class HijriMonthStartSamplesTest {
     }
   }
 
-  private fun rows(): List<Row> = lines().filter { it.startsWith("{\"case\":") }.map { raw ->
+  private fun rows(): List<Row> = HIJRI_SAMPLE_LINES.filter { it.startsWith("{\"case\":") }.map { raw ->
     val line = raw.removeSuffix(",")
     val m = checkNotNull(ROW.matchEntire(line)) { "unreadable row: $line" }.groupValues
     Row(

@@ -3,7 +3,7 @@
 Pure prayer-time calculation as a Kotlin Multiplatform library — one implementation
 shared across Android, JVM, iOS, and JS (browser + Node). Extracted from
 `mt-mpp/common/algorithm`; contains the prayer-times math, the astronomical routines
-it depends on, and a Hijri calendar (native/JVM only — see below).
+it depends on, and a Hijri calendar.
 
 - **Group / artifact:** `io.github.rsktash:prayer-times`
 - **npm package:** `@rsktash/prayer-times`
@@ -27,7 +27,7 @@ dependencyResolutionManagement {
 }
 ```
 
-Then add `implementation("io.github.rsktash:prayer-times:0.2.0")`.
+Then add `implementation("io.github.rsktash:prayer-times:0.6.0")`.
 
 ### Consume the npm package (JS / Node / Bun)
 
@@ -68,12 +68,70 @@ const config = new prayertimes.PrayerTimeConfigJs(41.31, 69.24, 5 * 60 * 60);
 const clockHours = prayertimes.computePrayerTimes(config, 2026, 7, 26);
 ```
 
-## Hijri on JS
+## Hijri dates
 
-The only `expect`/`actual` in the library is `HijriCalendar`. iOS uses `NSCalendar`,
-JVM uses `java.time.HijrahChronology`; **JS has no implementation and throws
-`NotImplementedError`**. Prayer-times + astro are pure and fully available on JS. A
-pure-math Hijri path exists in `commonMain` (`HijriCalendar_`) as a future upgrade.
+The Hijri functions are pure and the same on every target. An authority's published month starts
+come first; Umm al-Qura fills every month that has none.
+
+| Kotlin and Swift | JavaScript | Answers |
+| --- | --- | --- |
+| `hijriDate(gregorian, monthStarts, shift)` | `hijriDate(year, month, day, monthStarts, shift)` | the Hijri date of a civil day |
+| `hijriCorrection(today, monthStarts, authorityId, shift)` | `hijriCorrection(year, month, day, monthStarts, authorityId, shift)` | the correction a person makes today with -1 or +1; null for 0 |
+| `hijriCorrectionToKeep(kept, olderShift, today, monthStarts, authorityId)` | `hijriCorrectionToKeep(kept, olderShift, year, month, day, monthStarts, authorityId)` | the correction to keep from now on |
+| `hijriCorrectionHolds(correction, today, monthStarts, authorityId)` | `hijriCorrectionHolds(correction, year, month, day, monthStarts, authorityId)` | whether it still counts today |
+| `correctedHijriDate(gregorian, monthStarts, correction)` | `correctedHijriDate(year, month, day, monthStarts, correction)` | the Hijri date of a civil day under it |
+| `isHijriDateExpected(date, today, announcedMonths)` | the same | whether the authority has still to announce the date's month |
+
+### The one-day correction
+
+A correction belongs to one month of one authority and moves that month's first day by one day: +1 a
+day earlier, -1 a day later. Every other month keeps its own first day, with its holy days. Keep the
+correction's fields, and ask on every read, so that nothing has to run at midnight:
+
+```kotlin
+val kept = hijriCorrection(today, monthStarts, authorityId, shift = -1)
+val counted = kept?.takeIf { hijriCorrectionHolds(it, today, monthStarts, authorityId) }
+val date = correctedHijriDate(day, monthStarts, counted)
+```
+
+```typescript
+const kept = prayertimes.hijriCorrection(2026, 7, 25, monthStarts, authorityId, -1);
+const holds = kept != null && prayertimes.hijriCorrectionHolds(kept, 2026, 7, 25, monthStarts, authorityId);
+const date = prayertimes.correctedHijriDate(2026, 7, 25, monthStarts, holds ? kept : null);
+```
+
+- **Which month.** The month of the day it is made on; `year` and `month` name it. -1 on the 1st makes
+  that month begin tomorrow. At the end of a month the next month is corrected, and the correction
+  lasts through it:
+  - +1 on the last day: the next month has already begun today;
+  - +1 on the 29th of 30 days: today is shown as the 30th and the next month begins tomorrow;
+  - -1 on the 29th of 29 days: today stays the 29th, tomorrow is the 30th, and the next month begins
+    the day after.
+- **When it ends.** When another authority is followed, when its month is over, or when the month's
+  first day is published since or is no longer the one corrected.
+- **28 and 31 days.** No Hijri month has them: a 31st day is shown as a second 30th, and the last day
+  of a month left with 28 days as the 29th.
+- **Labels.** `confirmed` says that the authority published the month's first day; a correction does
+  not change it, nor whether the date is `expected`.
+
+#### What to keep
+
+Call `hijriCorrectionToKeep` on every start and whenever the followed authority changes, chosen or
+through another country. Write no rule beside it:
+
+- Pass `monthStarts` = null until the table of authorities has loaded and the followed authority is
+  known from it. The kept correction then stays.
+- With `monthStarts`, a correction of another authority is dropped, so it does not come back when the
+  first authority is followed again; and a -1 or +1 kept without a month (`olderShift`, else 0) becomes
+  a correction of the month of that day. Store the result and delete the older shift at once, so that
+  it is read only once.
+- Never drop a correction because `hijriCorrectionHolds` answers false. It counts as 0, and that is all.
+
+In JavaScript, `JSON.stringify(kept)` writes the fields; build the correction again from them with
+`new prayertimes.HijriCorrectionJs(authorityId, year, month, shift, firstDay, published, madeOn)`.
+
+The cases are in `src/commonTest/resources/hijri-month-start-samples.json`, which the tests of every
+target read.
 
 ## Build & test
 
