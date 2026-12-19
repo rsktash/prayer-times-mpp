@@ -32,15 +32,60 @@ private const val WINDOW_MARGIN = 2
 fun hijriDate(gregorian: LocalDate, monthStarts: List<HijriMonthStart>, shift: Int = 0): HijriDate {
   val dayOfWeek = gregorian.dayOfWeek.isoDayNumber
   val epochDay = gregorian.toEpochDays().toInt() + shift
-  val calculated = UmmAlQura.fromEpochDay(epochDay, dayOfWeek)
-  if (monthStarts.isEmpty()) return calculated
+  if (monthStarts.isEmpty()) return UmmAlQura.fromEpochDay(epochDay, dayOfWeek)
 
+  val calculated = calculatedMonthOf(epochDay)
+  val months = layOutHijriMonths(monthStarts, calculated..calculated)
+  val month = months.monthOf(epochDay)
+  return months.dateOf(month, day = epochDay - months.startOf(month) + 1, dayOfWeek = dayOfWeek)
+}
+
+/** Umm al-Qura's month of [epochDay], as a [UmmAlQura.monthIndex]. */
+internal fun calculatedMonthOf(epochDay: Int): Int =
+  UmmAlQura.fromEpochDay(epochDay, isoDayOfWeek = 1).let { UmmAlQura.monthIndex(it.year, it.month) }
+
+/**
+ * Consecutive Hijri months, from the one of index [first] (see [UmmAlQura.monthIndex]), with the
+ * epoch day each begins on; the last of [starts] only ends the month before it.
+ */
+internal class HijriMonthLayout(
+  private val first: Int,
+  private val starts: IntArray,
+  private val announced: Set<Int>,
+) {
+  fun startOf(month: Int): Int = starts[month - first]
+
+  fun isAnnounced(month: Int): Boolean = month in announced
+
+  fun monthOf(epochDay: Int): Int {
+    val i = (0 until starts.size - 1).lastOrNull { starts[it] <= epochDay }
+    check(i != null && epochDay < starts[i + 1]) { "Day $epochDay falls outside the laid-out months" }
+    return first + i
+  }
+
+  fun dateOf(month: Int, day: Int, dayOfWeek: Int) = HijriDate(
+    year = UmmAlQura.MIN_YEAR + month / 12,
+    month = month % 12 + 1,
+    day = day,
+    dayOfWeek = dayOfWeek,
+    confirmed = isAnnounced(month),
+  )
+
+  /** The same months with [month] beginning on [epochDay]; no other month moves. */
+  fun withStart(month: Int, epochDay: Int) =
+    HijriMonthLayout(first, starts.copyOf().also { it[month - first] = epochDay }, announced)
+}
+
+/**
+ * The months of [hijriDate]'s calendar from before [months] (calculated month indexes) to after
+ * them, the announced ones included.
+ */
+internal fun layOutHijriMonths(monthStarts: List<HijriMonthStart>, months: IntRange): HijriMonthLayout {
   val announced = monthStarts.associate { UmmAlQura.monthIndex(it.year, it.month) to it.gregorian.toEpochDays().toInt() }
   require(announced.size == monthStarts.size) { "At most one announced start per Hijri month: $monthStarts" }
 
-  val dayMonth = UmmAlQura.monthIndex(calculated.year, calculated.month)
-  val first = maxOf(0, minOf(dayMonth, announced.keys.min()) - WINDOW_MARGIN)
-  val last = minOf(UmmAlQura.MONTH_COUNT, maxOf(dayMonth, announced.keys.max()) + WINDOW_MARGIN)
+  val first = maxOf(0, minOf(months.first, announced.keys.minOrNull() ?: months.first) - WINDOW_MARGIN)
+  val last = minOf(UmmAlQura.MONTH_COUNT, maxOf(months.last, announced.keys.maxOrNull() ?: months.last) + WINDOW_MARGIN)
   val starts = IntArray(last - first + 1) { i -> announced[first + i] ?: UmmAlQura.monthStartEpochDay(first + i) }
 
   for (i in 1 until starts.size) {
@@ -49,23 +94,13 @@ fun hijriDate(gregorian: LocalDate, monthStarts: List<HijriMonthStart>, shift: I
   for (i in starts.size - 2 downTo 0) {
     if (first + i !in announced) starts[i] = starts[i].coerceIn(starts[i + 1] - 30, starts[i + 1] - 29)
   }
-
-  val i = (0 until starts.size - 1).lastOrNull { starts[it] <= epochDay }
-  check(i != null && epochDay < starts[i + 1]) { "Day $epochDay falls outside the laid-out months" }
-  val month = first + i
-  return HijriDate(
-    year = UmmAlQura.MIN_YEAR + month / 12,
-    month = month % 12 + 1,
-    day = epochDay - starts[i] + 1,
-    dayOfWeek = dayOfWeek,
-    confirmed = month in announced,
-  )
+  return HijriMonthLayout(first, starts, announced.keys)
 }
 
 /**
- * Whether [date], a result of [hijriDate], is only expected: the followed authority announces its
+ * Whether [date], a result of [hijriDate] or [correctedHijriDate], is only expected: the followed authority announces its
  * Hijri month ([announcedMonths], 1..12), the month's start is not yet published (the date is not
- * [HijriDate.confirmed]) and the month has not ended before [today], the asker's own [hijriDate].
+ * [HijriDate.confirmed]) and the month has not ended before [today], the asker's own date.
  * A month that has ended without a published start is a gap in the history, shown as calculated.
  * With no announced months it is always false.
  */

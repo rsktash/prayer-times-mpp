@@ -3,15 +3,15 @@ package prayertimes
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import prayertimes.hijri.HijriMonthStart
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
  * The JS-exported Hijri conversion, the "expected" rule and the calculated month start, against the
- * shared sample `hijri-month-start-samples.json` read by path through node's fs. The file is read
- * line by line: each row sits on its own line. A browser has no file system, so the browser run
- * skips it; the node run covers the exports.
+ * shared sample `hijri-month-start-samples.json`. It is read line by line: each row sits on its own
+ * line.
  */
 class HijriConversionJsTest {
   private class Row(
@@ -30,7 +30,6 @@ class HijriConversionJsTest {
 
   @Test
   fun everySampleRowGivesItsHijriDateConfirmedAndExpectedThroughTheExports() {
-    if (js("typeof process === 'undefined' || !process.versions || !process.versions.node") as Boolean) return
     val rows = rows()
     println("hijri sample rows through the exports: ${rows.size}")
     assertTrue(rows.isNotEmpty(), "the sample has rows")
@@ -41,6 +40,35 @@ class HijriConversionJsTest {
       val got = listOf(h.year, h.month, h.day, h.confirmed, isHijriDateExpected(h, today, row.announcedMonths))
       val want = listOf(row.year, row.month, row.day, row.confirmed, row.expected)
       if (got != want) "${row.line}: got $got, want $want" else null
+    }
+    assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+  }
+
+  @Test
+  fun everyCorrectionRowMakesItsCorrectionAndGivesItsAnswerThroughTheExports() {
+    val rows = hijriCorrectionRows()
+    println("hijri correction rows through the exports: ${rows.size}")
+    assertTrue(rows.isNotEmpty(), "the sample has correction rows")
+    val failures = rows.mapNotNull { row ->
+      val starts = row.startsThen.toJs()
+      val made = hijriCorrection(
+        row.madeOn.year, row.madeOn.month.ordinal + 1, row.madeOn.day, row.monthStarts.toJs(), row.authority, row.shift,
+      )
+      // Built again from its fields, as a page does with a kept one.
+      val kept = made?.let { HijriCorrectionJs(it.authorityId, it.year, it.month, it.shift, it.firstDay, it.published) }
+      val holds = kept != null && row.today.let {
+        hijriCorrectionHolds(kept, it.year, it.month.ordinal + 1, it.day, starts, row.followed)
+      }
+      val counted = kept.takeIf { holds }
+      val date = corrected(row.day, starts, counted)
+      val expected = isHijriDateExpected(date, corrected(row.today, starts, counted), row.announcedMonths.toTypedArray())
+      val got = listOf(
+        kept?.let { HijriCorrectionRow.CorrectedMonth(it.year, it.month, LocalDate.parse(it.firstDay), it.published) },
+        holds,
+        HijriCorrectionRow.Answer(date.year, date.month, date.day, date.holiday, date.confirmed, expected),
+      )
+      val want = listOf(row.correction, row.holds, row.answer)
+      if (got != want) "${row.case} ${row.day}: got $got, want $want. ${row.why}" else null
     }
     assertTrue(failures.isEmpty(), failures.joinToString("\n"))
   }
@@ -75,6 +103,12 @@ class HijriConversionJsTest {
     assertEquals(plain.year, converted.year)
   }
 
+  private fun corrected(day: LocalDate, starts: Array<HijriMonthStartJs>, correction: HijriCorrectionJs?): HijriDateJs =
+    correctedHijriDate(day.year, day.month.ordinal + 1, day.day, starts, correction)
+
+  private fun List<HijriMonthStart>.toJs(): Array<HijriMonthStartJs> =
+    map { HijriMonthStartJs(it.year, it.month, it.gregorian.toString()) }.toTypedArray()
+
   private fun convert(iso: String, starts: Array<HijriMonthStartJs>, shift: Int): HijriDateJs {
     val (y, m, d) = iso.split('-').map(String::toInt)
     return hijriDate(y, m, d, starts, shift)
@@ -90,7 +124,7 @@ class HijriConversionJsTest {
     return LocalDate(y, m, d).plus(days, DateTimeUnit.DAY).toString()
   }
 
-  private fun rows(): List<Row> = sampleLines().filter { it.startsWith("{\"case\":") }.map { raw ->
+  private fun rows(): List<Row> = HIJRI_SAMPLE_LINES.filter { it.startsWith("{\"case\":") }.map { raw ->
     val line = raw.removeSuffix(",")
     val m = checkNotNull(ROW.matchEntire(line)) { "unreadable row: $line" }.groupValues
     Row(
@@ -108,22 +142,6 @@ class HijriConversionJsTest {
       confirmed = m[9].toBooleanStrict(),
       expected = m[10].toBooleanStrict(),
     )
-  }
-
-  private fun sampleLines(): List<String> {
-    val nodeRequire = js("eval('require')")
-    val fs = nodeRequire("fs")
-    val path = nodeRequire("path")
-    var dir: String = js("process.cwd()") as String
-    while (true) {
-      val candidate = path.join(dir, "src", "commonTest", "resources", "hijri-month-start-samples.json") as String
-      if (fs.existsSync(candidate) as Boolean) {
-        return (fs.readFileSync(candidate, "utf8") as String).lines().map(String::trim)
-      }
-      val parent = path.dirname(dir) as String
-      check(parent != dir) { "hijri-month-start-samples.json not found above the working directory" }
-      dir = parent
-    }
   }
 
   private companion object {

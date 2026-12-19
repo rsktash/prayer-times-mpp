@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- The one-day correction of one Hijri month of one authority, on every target: `hijriCorrection` makes it
+  from today, the authority's month starts, its id and -1 or +1; `hijriCorrectionHolds` says whether it still
+  counts; `correctedHijriDate` converts a day with it. It moves the first day of its month only, so the holy
+  days of every other month stay, and it ends with its month, with a change of authority, and when the
+  month's first day is published. The web build has the same three functions, with `HijriCorrectionJs`.
+  `hijriDate` and its `shift` are unchanged.
+- The sample file `hijri-month-start-samples.json` has a `corrections` part with a row for each case; its
+  earlier rows are unchanged.
+
 ## 0.5.0
 
 ### Added

@@ -10,9 +10,12 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
 import prayertimes.model.HighLatitudeMethod
-import prayertimes.hijri.getHoliday
+import prayertimes.hijri.HijriCorrection
 import prayertimes.hijri.HijriDate
 import prayertimes.hijri.HijriMonthStart
+import prayertimes.hijri.correctedHijriDate as convertWithCorrection
+import prayertimes.hijri.hijriCorrection as makeHijriCorrection
+import prayertimes.hijri.hijriCorrectionHolds as correctionHolds
 import prayertimes.hijri.hijriDate as convertHijriDate
 import prayertimes.hijri.isHijriDateExpected as hijriDateIsExpected
 import prayertimes.hijri.UmmAlQura
@@ -288,8 +291,8 @@ fun computePrayerTimesZoned(
 /**
  * A Hijri date; [dayOfWeek] is ISO (1 = Monday .. 7 = Sunday). [holiday] is the
  * `HijriHoliday` entry name the app's calendar (`HijriDateInfo`) gives this date, or null.
- * [confirmed] is true when the date's month began on an announced month start; [gregorianToHijri]
- * never gives true.
+ * [confirmed] is true when the authority announced the first day of the date's month;
+ * [gregorianToHijri] never gives true.
  */
 @JsExport
 class HijriDateJs(
@@ -312,10 +315,8 @@ class HijriMonthStartJs(val year: Int, val month: Int, val gregorian: String)
  * may differ by a day after a crescent sighting.
  */
 @JsExport
-fun gregorianToHijri(year: Int, month: Int, day: Int): HijriDateJs {
-  val h = UmmAlQura.fromGregorian(year, month, day)
-  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek, getHoliday(h.month, h.day, h.dayOfWeek)?.name)
-}
+fun gregorianToHijri(year: Int, month: Int, day: Int): HijriDateJs =
+  UmmAlQura.fromGregorian(year, month, day).toJs()
 
 /**
  * The Hijri date of the civil day [year]-[month]-[day] under an authority's announced [monthStarts]
@@ -323,16 +324,89 @@ fun gregorianToHijri(year: Int, month: Int, day: Int): HijriDateJs {
  * conversion the apps run. The weekday is that of the civil day.
  */
 @JsExport
-fun hijriDate(year: Int, month: Int, day: Int, monthStarts: Array<HijriMonthStartJs>, shift: Int): HijriDateJs {
-  val starts = monthStarts.map { HijriMonthStart(it.year, it.month, LocalDate.parse(it.gregorian)) }
-  val h = convertHijriDate(LocalDate(year, month, day), starts, shift)
-  return HijriDateJs(h.year, h.month, h.day, h.dayOfWeek, getHoliday(h.month, h.day, h.dayOfWeek)?.name, h.confirmed)
-}
+fun hijriDate(year: Int, month: Int, day: Int, monthStarts: Array<HijriMonthStartJs>, shift: Int): HijriDateJs =
+  convertHijriDate(LocalDate(year, month, day), monthStarts.toMonthStarts(), shift).toJs()
 
 /**
- * Whether [date], a result of [hijriDate], is only expected: the followed authority announces its
+ * A person's one-day correction of one Hijri month of one authority: the month begins a day earlier
+ * ([shift] +1) or a day later (-1) than [firstDay] (`YYYY-MM-DD`), the day it began without the
+ * correction; [published] tells whether the authority had announced that day. [authorityId] is null
+ * for the calculated calendar. To keep one, store the six fields and build it again from them.
+ */
+@JsExport
+class HijriCorrectionJs(
+  val authorityId: String?,
+  val year: Int,
+  val month: Int,
+  val shift: Int,
+  val firstDay: String,
+  val published: Boolean,
+)
+
+/**
+ * The correction a person makes on the civil day [year]-[month]-[day] by choosing [shift] (-1, 0 or
+ * +1) under the authority [authorityId] (null = calculated) with its announced [monthStarts]; null
+ * for 0. Its month is that day's own, but +1 on a month's last day corrects the next month. A shift
+ * kept without a month becomes a correction here, with the day it is first read.
+ */
+@JsExport
+fun hijriCorrection(
+  year: Int,
+  month: Int,
+  day: Int,
+  monthStarts: Array<HijriMonthStartJs>,
+  authorityId: String?,
+  shift: Int,
+): HijriCorrectionJs? =
+  makeHijriCorrection(LocalDate(year, month, day), monthStarts.toMonthStarts(), authorityId, shift)?.let {
+    HijriCorrectionJs(it.authorityId, it.year, it.month, it.shift, it.firstDay.toString(), it.published)
+  }
+
+/**
+ * Whether [correction] still counts on the civil day [year]-[month]-[day] for a person who now
+ * follows [authorityId] with its announced [monthStarts]. It has ended, and counts as 0, when
+ * another authority is followed, when its month is over, and when the month's first day is announced
+ * since or is no longer the day it corrected.
+ */
+@JsExport
+fun hijriCorrectionHolds(
+  correction: HijriCorrectionJs,
+  year: Int,
+  month: Int,
+  day: Int,
+  monthStarts: Array<HijriMonthStartJs>,
+  authorityId: String?,
+): Boolean =
+  correctionHolds(correction.toHijriCorrection(), LocalDate(year, month, day), monthStarts.toMonthStarts(), authorityId)
+
+/**
+ * The Hijri date of the civil day [year]-[month]-[day] under an authority's announced [monthStarts]
+ * and a person's [correction]; pass the correction only while [hijriCorrectionHolds], else null.
+ * With null the result is [hijriDate]'s with shift 0. A 31st day is shown as a second 30th, and the
+ * last day of a month left with 28 days as the 29th.
+ */
+@JsExport
+fun correctedHijriDate(
+  year: Int,
+  month: Int,
+  day: Int,
+  monthStarts: Array<HijriMonthStartJs>,
+  correction: HijriCorrectionJs?,
+): HijriDateJs =
+  convertWithCorrection(LocalDate(year, month, day), monthStarts.toMonthStarts(), correction?.toHijriCorrection()).toJs()
+
+private fun HijriDate.toJs() = HijriDateJs(year, month, day, dayOfWeek, getHoliday()?.name, confirmed)
+
+private fun Array<HijriMonthStartJs>.toMonthStarts() =
+  map { HijriMonthStart(it.year, it.month, LocalDate.parse(it.gregorian)) }
+
+private fun HijriCorrectionJs.toHijriCorrection() =
+  HijriCorrection(authorityId, year, month, shift, LocalDate.parse(firstDay), published)
+
+/**
+ * Whether [date], a result of [hijriDate] or [correctedHijriDate], is only expected: the followed authority announces its
  * Hijri month ([announcedMonths], 1..12), the month's start is not yet published and the month has
- * not ended before [today], the asker's own [hijriDate] result. The apps' rule.
+ * not ended before [today], the asker's own date. The apps' rule.
  */
 @JsExport
 fun isHijriDateExpected(date: HijriDateJs, today: HijriDateJs, announcedMonths: Array<Int>): Boolean =
