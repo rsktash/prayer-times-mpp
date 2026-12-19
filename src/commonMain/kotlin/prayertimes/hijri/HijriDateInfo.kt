@@ -11,9 +11,6 @@ data class HijriDateInfo(
   /** Whether the next day begins another month; see [HijriDate.lastOfMonth]. */
   val lastOfMonth: Boolean,
 ) {
-  /** A date not known to be its month's last day. */
-  constructor(date: LocalDate, year: Int, month: Int, day: Int) : this(date, year, month, day, lastOfMonth = false)
-
   val holiday: HijriHoliday? = getHoliday(month, day, date.dayOfWeek.isoDayNumber, lastOfMonth)
 }
 

@@ -77,6 +77,7 @@ come first; Umm al-Qura fills every month that has none.
 | --- | --- | --- |
 | `hijriDate(gregorian, monthStarts, shift)` | `hijriDate(year, month, day, monthStarts, shift)` | the Hijri date of a civil day |
 | `hijriCorrection(today, monthStarts, authorityId, shift)` | `hijriCorrection(year, month, day, monthStarts, authorityId, shift)` | the correction a person makes today with -1 or +1; null for 0 |
+| `hijriCorrectionToKeep(kept, olderShift, today, monthStarts, authorityId)` | `hijriCorrectionToKeep(kept, olderShift, year, month, day, monthStarts, authorityId)` | the correction to keep from now on |
 | `hijriCorrectionHolds(correction, today, monthStarts, authorityId)` | `hijriCorrectionHolds(correction, year, month, day, monthStarts, authorityId)` | whether it still counts today |
 | `correctedHijriDate(gregorian, monthStarts, correction)` | `correctedHijriDate(year, month, day, monthStarts, correction)` | the Hijri date of a civil day under it |
 | `isHijriDateExpected(date, today, announcedMonths)` | the same | whether the authority has still to announce the date's month |
@@ -99,19 +100,35 @@ const holds = kept != null && prayertimes.hijriCorrectionHolds(kept, 2026, 7, 25
 const date = prayertimes.correctedHijriDate(2026, 7, 25, monthStarts, holds ? kept : null);
 ```
 
-- **Which month.** The month of the day it is made on. +1 on a month's last day corrects the next
-  month, which has already begun; -1 on the 1st makes that month begin tomorrow.
+- **Which month.** The month of the day it is made on; `year` and `month` name it. -1 on the 1st makes
+  that month begin tomorrow. At the end of a month the next month is corrected, and the correction
+  lasts through it:
+  - +1 on the last day: the next month has already begun today;
+  - +1 on the 29th of 30 days: today is shown as the 30th and the next month begins tomorrow;
+  - -1 on the 29th of 29 days: today stays the 29th, tomorrow is the 30th, and the next month begins
+    the day after.
 - **When it ends.** When another authority is followed, when its month is over, or when the month's
   first day is published since or is no longer the one corrected.
 - **28 and 31 days.** No Hijri month has them: a 31st day is shown as a second 30th, and the last day
   of a month left with 28 days as the 29th.
 - **Labels.** `confirmed` says that the authority published the month's first day; a correction does
   not change it, nor whether the date is `expected`.
-- **A shift kept without a month** becomes a correction through `hijriCorrection`, with the day it is
-  first read as today.
 
-In JavaScript, `JSON.stringify(kept)` writes the six fields; build the correction again from them with
-`new prayertimes.HijriCorrectionJs(authorityId, year, month, shift, firstDay, published)`.
+#### What to keep
+
+Call `hijriCorrectionToKeep` on every start and whenever the followed authority changes, chosen or
+through another country. Write no rule beside it:
+
+- Pass `monthStarts` = null until the table of authorities has loaded and the followed authority is
+  known from it. The kept correction then stays.
+- With `monthStarts`, a correction of another authority is dropped, so it does not come back when the
+  first authority is followed again; and a -1 or +1 kept without a month (`olderShift`, else 0) becomes
+  a correction of the month of that day. Store the result and delete the older shift at once, so that
+  it is read only once.
+- Never drop a correction because `hijriCorrectionHolds` answers false. It counts as 0, and that is all.
+
+In JavaScript, `JSON.stringify(kept)` writes the fields; build the correction again from them with
+`new prayertimes.HijriCorrectionJs(authorityId, year, month, shift, firstDay, published, madeOn)`.
 
 The cases are in `src/commonTest/resources/hijri-month-start-samples.json`, which the tests of every
 target read.

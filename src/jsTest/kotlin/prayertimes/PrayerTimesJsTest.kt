@@ -228,7 +228,7 @@ class PrayerTimesJsTest {
     val seen = mutableSetOf<String>()
     while (date <= last) {
       val h = UmmAlQura.fromGregorian(date.year, date.month.ordinal + 1, date.day)
-      val expected = HijriDateInfo(date, h.year, h.month, h.day).holiday?.name
+      val expected = HijriDateInfo(date, h.year, h.month, h.day, h.lastOfMonth).holiday?.name
       val actual = gregorianToHijri(date.year, date.month.ordinal + 1, date.day).holiday
       assertEquals(expected, actual, "holiday of $date")
       if (actual != null) seen += actual

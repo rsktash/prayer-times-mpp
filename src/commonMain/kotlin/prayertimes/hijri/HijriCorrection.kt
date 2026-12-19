@@ -19,6 +19,8 @@ data class HijriCorrection(
   val firstDay: LocalDate,
   /** Whether the authority had announced [firstDay]; false when it was calculated. */
   val published: Boolean,
+  /** The civil day it was made on. */
+  val madeOn: LocalDate,
 ) {
   init {
     require(shift == -1 || shift == 1) { "A correction is -1 or +1, not $shift" }
@@ -39,9 +41,14 @@ data class HijriCorrection(
  * The correction a person makes on the civil day [today] by choosing [shift] (-1, 0 or +1) under
  * the authority [authorityId] (null = calculated) with its announced [monthStarts]; null for 0.
  *
- * Its month is today's own, with one exception: +1 on a month's last day says that the next month
- * has already begun, so it corrects the next month. -1 on a month's first day corrects the month
- * that begins today: it then begins tomorrow.
+ * Its month is today's own, except at the end of a month, where the new moon is in question and the
+ * next month is corrected:
+ * - +1 on the last day: the next month has already begun today;
+ * - +1 on the 29th of a 30-day month: the next month begins tomorrow, and today is shown as the 30th;
+ * - -1 on the 29th of a 29-day month: the moon was not seen, so today stays the 29th, tomorrow is
+ *   the 30th and the next month begins the day after.
+ *
+ * -1 on a month's first day corrects the month that begins today: it then begins tomorrow.
  *
  * A shift kept without a month by a version before 0.6.0 becomes a correction through this
  * function, with the day it is first read as [today].
@@ -53,10 +60,14 @@ fun hijriCorrection(
   shift: Int,
 ): HijriCorrection? {
   if (shift == 0) return null
-  val meantDay = today.toEpochDays().toInt() + maxOf(shift, 0)
-  val calculated = calculatedMonthOf(meantDay)
+  val epochDay = today.toEpochDays().toInt()
+  val calculated = calculatedMonthOf(epochDay)
   val months = layOutHijriMonths(monthStarts, calculated..calculated)
-  val month = months.monthOf(meantDay)
+  val current = months.monthOf(epochDay)
+  val is29th = epochDay - months.startOf(current) + 1 == 29
+  val daysLeft = months.startOf(current + 1) - epochDay - 1
+  val nextIsMeant = if (shift > 0) daysLeft == 0 || is29th && daysLeft == 1 else is29th && daysLeft == 0
+  val month = if (nextIsMeant) current + 1 else current
   return HijriCorrection(
     authorityId = authorityId,
     year = UmmAlQura.MIN_YEAR + month / 12,
@@ -64,7 +75,34 @@ fun hijriCorrection(
     shift = shift,
     firstDay = LocalDate.fromEpochDays(months.startOf(month)),
     published = months.isAnnounced(month),
+    madeOn = today,
   )
+}
+
+/**
+ * The correction to keep in place of [kept], for a person who now follows [authorityId] (null =
+ * calculated). Pass its announced [monthStarts] only once the table of authorities is loaded and
+ * the followed authority is known from it, and null until then.
+ *
+ * - While [monthStarts] is null, [kept] stays: nothing is known yet.
+ * - Another authority is followed, chosen or through another country: the correction is dropped, so
+ *   it does not come back when the first authority is followed again.
+ * - Nothing is kept: [olderShift], the -1 or +1 a version before 0.6.0 kept without a month (else 0),
+ *   becomes a correction made on [today].
+ *
+ * A correction that no longer holds is not dropped for that; [hijriCorrectionHolds] answers it. Once
+ * [monthStarts] is passed, store the result and delete the older shift, so that it is read once.
+ */
+fun hijriCorrectionToKeep(
+  kept: HijriCorrection?,
+  olderShift: Int,
+  today: LocalDate,
+  monthStarts: List<HijriMonthStart>?,
+  authorityId: String?,
+): HijriCorrection? = when {
+  monthStarts == null -> kept
+  kept == null -> hijriCorrection(today, monthStarts, authorityId, olderShift)
+  else -> kept.takeIf { it.authorityId == authorityId }
 }
 
 /**
@@ -75,7 +113,7 @@ fun hijriCorrection(
  * - the month's first day is announced since, or is no longer the day it corrected.
  *
  * The answer depends on nothing but its arguments, so a correction of one authority counts again if
- * that authority is followed again within the month; a caller that wants it gone for good drops it.
+ * that authority is followed again within the month, unless [hijriCorrectionToKeep] dropped it.
  */
 fun hijriCorrectionHolds(
   correction: HijriCorrection,
@@ -97,7 +135,8 @@ fun hijriCorrectionHolds(
  *
  * Only the corrected month's first day moves, so the corrected month and the one before it can be
  * a day too long or too short, and no Hijri month has 28 or 31 days: a 31st day is shown as a
- * second 30th, and the last day of a 28-day month is shown as the 29th.
+ * second 30th, and the last day of a 28-day month is shown as the 29th. The 29th on which a +1 was
+ * made is shown as the 30th, the last day before the corrected month.
  */
 fun correctedHijriDate(
   gregorian: LocalDate,
@@ -117,6 +156,7 @@ fun correctedHijriDate(
   val length = months.startOf(month + 1) - months.startOf(month)
   val day = when {
     month != corrected && month != corrected - 1 -> count
+    correction.shift > 0 && month == corrected - 1 && gregorian == correction.madeOn -> count + 1
     count > 30 -> 30
     count == length && length < 29 -> 29
     else -> count

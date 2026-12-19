@@ -6,20 +6,23 @@
 
 - The one-day correction of one Hijri month of one authority, on every target: `hijriCorrection` makes it
   from today, the authority's month starts, its id and -1 or +1; `hijriCorrectionHolds` says whether it still
-  counts; `correctedHijriDate` converts a day with it. It moves the first day of its month only, so the holy
+  counts; `correctedHijriDate` converts a day with it; `hijriCorrectionToKeep` says what to keep when the
+  authority or an older version's shift is read. It moves the first day of its month only, so the holy
   days of every other month stay, and it ends with its month, with a change of authority, and when the
-  month's first day is published. The web build has the same three functions, with `HijriCorrectionJs`.
+  month's first day is published. The web build has the same four functions, with `HijriCorrectionJs`.
   `hijriDate` and its `shift` are unchanged.
-- `HijriDate.lastOfMonth` and `HijriDateInfo.lastOfMonth`: whether the next day begins another month. Both
-  constructors without it still work and answer false.
 - The sample file `hijri-month-start-samples.json` has a `corrections` part with a row for each case; its
   earlier rows are unchanged.
+
+### Changed
+
+- `HijriDate` and `HijriDateInfo` take `lastOfMonth`, whether the next day begins another month, and it has no
+  default: code that builds one from the parts of another date has to pass it on.
 
 ### Fixed
 
 - The night of Raghaib is marked in every year. When Rajab begins on a Friday, the Thursday before its first
-  Friday is the last day of Jumada al-Akhirah, and no day was marked. Code that builds a `HijriDateInfo` or a
-  `HijriDate` from the parts of another date has to pass `lastOfMonth` on, or it misses that night.
+  Friday is the last day of Jumada al-Akhirah, and no day was marked.
 
 ## 0.5.0
 

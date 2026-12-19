@@ -3,6 +3,7 @@ package prayertimes
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import prayertimes.hijri.HijriCorrection
 import prayertimes.hijri.HijriMonthStart
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,7 +56,9 @@ class HijriConversionJsTest {
         row.madeOn.year, row.madeOn.month.ordinal + 1, row.madeOn.day, row.monthStarts.toJs(), row.authority, row.shift,
       )
       // Built again from its fields, as a page does with a kept one.
-      val kept = made?.let { HijriCorrectionJs(it.authorityId, it.year, it.month, it.shift, it.firstDay, it.published) }
+      val kept = made?.let {
+        HijriCorrectionJs(it.authorityId, it.year, it.month, it.shift, it.firstDay, it.published, it.madeOn)
+      }
       val holds = kept != null && row.today.let {
         hijriCorrectionHolds(kept, it.year, it.month.ordinal + 1, it.day, starts, row.followed)
       }
@@ -71,6 +74,19 @@ class HijriConversionJsTest {
       if (got != want) "${row.case} ${row.day}: got $got, want $want. ${row.why}" else null
     }
     assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+  }
+
+  @Test
+  fun everyKeepRowGivesTheCorrectionToKeepThroughTheExports() {
+    val rows = hijriCorrectionKeepRows()
+    assertTrue(rows.isNotEmpty(), "the sample has keep rows")
+    rows.forEach { row ->
+      val keeps = hijriCorrectionToKeep(
+        row.kept?.toJs(), row.olderShift, row.today.year, row.today.month.ordinal + 1, row.today.day,
+        row.monthStarts?.toJs(), row.followed,
+      )
+      assertEquals(row.keeps?.toJs()?.fields(), keeps?.fields(), "${row.case}: ${row.why}")
+    }
   }
 
   @Test
@@ -105,6 +121,11 @@ class HijriConversionJsTest {
 
   private fun corrected(day: LocalDate, starts: Array<HijriMonthStartJs>, correction: HijriCorrectionJs?): HijriDateJs =
     correctedHijriDate(day.year, day.month.ordinal + 1, day.day, starts, correction)
+
+  private fun HijriCorrection.toJs() =
+    HijriCorrectionJs(authorityId, year, month, shift, firstDay.toString(), published, madeOn.toString())
+
+  private fun HijriCorrectionJs.fields() = listOf(authorityId, year, month, shift, firstDay, published, madeOn)
 
   private fun List<HijriMonthStart>.toJs(): Array<HijriMonthStartJs> =
     map { HijriMonthStartJs(it.year, it.month, it.gregorian.toString()) }.toTypedArray()
