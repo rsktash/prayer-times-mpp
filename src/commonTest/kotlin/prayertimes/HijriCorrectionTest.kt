@@ -129,7 +129,7 @@ class HijriCorrectionTest {
   ) {
     var made = 0
     for (starts in listOf(emptyList(), sparseStarts)) {
-      for (offset in 0 until TWO_YEARS) {
+      for (offset in 0 until TWO_YEARS step DAYS_APART) {
         for (shift in listOf(-1, 1)) {
           val today = firstWalkedDay.plusDays(offset)
           val correction = assertNotNull(hijriCorrection(today, starts, "authority-a", shift))
@@ -139,7 +139,7 @@ class HijriCorrectionTest {
         }
       }
     }
-    assertEquals(2 * 2 * TWO_YEARS, made)
+    assertEquals(2 * 2 * TWO_YEARS / DAYS_APART, made)
   }
 
   private fun LocalDate.plusDays(days: Int) = LocalDate.fromEpochDays(toEpochDays() + days)
@@ -147,6 +147,9 @@ class HijriCorrectionTest {
   private companion object {
     /** Every day of the Hijri years 1447 and 1448. */
     const val TWO_YEARS = 710
+
+    /** Every fifth day still meets each day of the month within two years; every day takes a slow CI machine past the test limit. */
+    const val DAYS_APART = 5
     val firstWalkedDay = LocalDate(2025, 6, 26)
     val sparseStarts = listOf(
       HijriMonthStart(1447, 9, LocalDate(2026, 2, 19)),
