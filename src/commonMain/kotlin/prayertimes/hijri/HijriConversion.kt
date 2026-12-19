@@ -37,7 +37,7 @@ fun hijriDate(gregorian: LocalDate, monthStarts: List<HijriMonthStart>, shift: I
   val calculated = calculatedMonthOf(epochDay)
   val months = layOutHijriMonths(monthStarts, calculated..calculated)
   val month = months.monthOf(epochDay)
-  return months.dateOf(month, day = epochDay - months.startOf(month) + 1, dayOfWeek = dayOfWeek)
+  return months.dateOf(month, epochDay, day = epochDay - months.startOf(month) + 1, dayOfWeek = dayOfWeek)
 }
 
 /** Umm al-Qura's month of [epochDay], as a [UmmAlQura.monthIndex]. */
@@ -63,12 +63,14 @@ internal class HijriMonthLayout(
     return first + i
   }
 
-  fun dateOf(month: Int, day: Int, dayOfWeek: Int) = HijriDate(
+  /** [epochDay]'s date in its [month], under the number [day]. */
+  fun dateOf(month: Int, epochDay: Int, day: Int, dayOfWeek: Int) = HijriDate(
     year = UmmAlQura.MIN_YEAR + month / 12,
     month = month % 12 + 1,
     day = day,
     dayOfWeek = dayOfWeek,
     confirmed = isAnnounced(month),
+    lastOfMonth = epochDay + 1 == startOf(month + 1),
   )
 
   /** The same months with [month] beginning on [epochDay]; no other month moves. */

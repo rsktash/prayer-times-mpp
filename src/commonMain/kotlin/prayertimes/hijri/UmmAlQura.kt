@@ -124,7 +124,14 @@ object UmmAlQura {
       dayOfYear -= len
       month++
     }
-    return HijriDate(year = year, month = month, day = dayOfYear + 1, dayOfWeek = isoDayOfWeek)
+    return HijriDate(
+      year = year,
+      month = month,
+      day = dayOfYear + 1,
+      dayOfWeek = isoDayOfWeek,
+      confirmed = false,
+      lastOfMonth = dayOfYear + 1 == monthLength(year, month),
+    )
   }
 
   /** Umm al-Qura date -> days since 1970-01-01 (proleptic ISO). */

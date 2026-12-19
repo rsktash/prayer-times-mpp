@@ -10,8 +10,16 @@
   days of every other month stay, and it ends with its month, with a change of authority, and when the
   month's first day is published. The web build has the same three functions, with `HijriCorrectionJs`.
   `hijriDate` and its `shift` are unchanged.
+- `HijriDate.lastOfMonth` and `HijriDateInfo.lastOfMonth`: whether the next day begins another month. Both
+  constructors without it still work and answer false.
 - The sample file `hijri-month-start-samples.json` has a `corrections` part with a row for each case; its
   earlier rows are unchanged.
+
+### Fixed
+
+- The night of Raghaib is marked in every year. When Rajab begins on a Friday, the Thursday before its first
+  Friday is the last day of Jumada al-Akhirah, and no day was marked. Code that builds a `HijriDateInfo` or a
+  `HijriDate` from the parts of another date has to pass `lastOfMonth` on, or it misses that night.
 
 ## 0.5.0
 

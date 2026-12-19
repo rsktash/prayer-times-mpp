@@ -121,5 +121,5 @@ fun correctedHijriDate(
     count == length && length < 29 -> 29
     else -> count
   }
-  return months.dateOf(month, day, gregorian.dayOfWeek.isoDayNumber)
+  return months.dateOf(month, epochDay, day, gregorian.dayOfWeek.isoDayNumber)
 }
