@@ -221,6 +221,34 @@ class PrayerTimesJsTest {
   }
 
   @Test
+  fun zonedMeccahRamadanGivesIsha120MinutesAfterMaghribInRamadanOnly() {
+    val config = PrayerTimeConfigJsZoned(21.3891, 39.8579, "Asia/Riyadh").apply {
+      methodParams = MethodParamsJs(
+        fajrIsAngle = true, fajrValue = 18.5,
+        asrIsAngle = true, asrValue = 1,
+        maghribIsAngle = false, maghribValue = 0.0,
+        ishaIsAngle = false, ishaValue = 90.0,
+      ).apply { extension = "MECCAH_RAMADAN" }
+      asrJuristic = 1
+      countryCode = "SA"
+      maghribMinutes = 2.0
+      ishaMinutes = 2.0
+    }
+    // Ramadan 1448 runs from 8 February to 8 March 2027.
+    val minutesAfterMaghrib = listOf(
+      LocalDate(2027, 2, 7) to 90.0,
+      LocalDate(2027, 2, 8) to 120.0,
+      LocalDate(2027, 3, 8) to 120.0,
+      LocalDate(2027, 3, 9) to 90.0,
+      LocalDate(2027, 7, 15) to 90.0,
+    )
+    for ((date, minutes) in minutesAfterMaghrib) {
+      val times = computePrayerTimesZoned(config, date.year, date.month.ordinal + 1, date.day)
+      assertEquals(minutes, (times.isha - times.maghrib) / 60_000, "Isha after Maghrib on $date")
+    }
+  }
+
+  @Test
   fun hijriHolidayMatchesTheHijriDateInfoRuleForEveryDateFrom2025To2028() {
     var date = LocalDate(2025, 1, 1)
     val last = LocalDate(2028, 12, 31)

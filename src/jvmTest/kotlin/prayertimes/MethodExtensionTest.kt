@@ -22,6 +22,8 @@ import kotlin.time.Instant
  * the days its portion angle is above the Isha angle (29 April to 2 August), under every high-latitude method,
  * and changes nothing else; a place where its rule never bites, and an unknown name, keep the regular times.
  *
+ * MECCAH_RAMADAN moves Isha 30 minutes later on the days of Umm al-Qura's Ramadan and changes nothing else.
+ *
  * SUMMER_ISHA is ru_isha_rule.py's rule_isha_local for Moscow on every 2026 day whose isha_angle is above 15.
  */
 class MethodExtensionTest {
@@ -94,6 +96,67 @@ class MethodExtensionTest {
     }
   }
 
+  @Test
+  fun meccahRamadanGivesIsha120MinutesAfterMaghribFromTheFirstDayOfRamadanToTheLast() {
+    val minutesAfterMaghrib = mapOf(
+      // Ramadan 1448 has 29 days.
+      "2027-02-07" to 90L, "2027-02-08" to 120L, "2027-03-08" to 120L, "2027-03-09" to 90L,
+      // Ramadan 1447 has 30 days.
+      "2026-02-17" to 90L, "2026-02-18" to 120L, "2026-03-19" to 120L, "2026-03-20" to 90L,
+      "2027-07-15" to 90L,
+    )
+    for ((date, minutes) in minutesAfterMaghrib) {
+      val board = meccah(MECCAH_RAMADAN).board(LocalDate.parse(date), MAKKAH_TZ)
+      assertEquals(minutes, (board.isha - board.maghrib).inWholeMinutes, date)
+    }
+  }
+
+  @Test
+  fun aPersonsOwnIshaMinutesAreAddedAfterMeccahRamadan() {
+    val board = meccah(MECCAH_RAMADAN, ishaMinutes = 2.0 + 7.0).board(LocalDate(2027, 2, 8), MAKKAH_TZ)
+    assertEquals(127, (board.isha - board.maghrib).inWholeMinutes)
+  }
+
+  @Test
+  fun meccahRamadanMovesOnlyIshaBy30MinutesFarFromMakkahUnderEveryHighLatitudeMethod() {
+    // Ramadan 1438 runs from 27 May to 24 June 2017, when Tromso's sun does not set.
+    val days = mapOf("2017-05-26" to 0L, "2017-05-27" to 30L, "2017-06-24" to 30L, "2017-06-25" to 0L)
+    val places = mapOf(
+      "moscow" to Triple(55.7558, 37.6173, TimeZone.of("UTC+03:00")),
+      "tromso" to Triple(69.6489, 18.95508, TimeZone.of("UTC+02:00")),
+      "honolulu" to Triple(21.3069, -157.8583, TimeZone.of("UTC-10:00")),
+    )
+    for ((name, place) in places) for (method in HighLatitudeMethod.entries) for ((day, later) in days) {
+      val (lat, lon, tz) = place
+      val date = LocalDate.parse(day)
+      val named = meccah(MECCAH_RAMADAN, lat, lon, method).board(date, tz)
+      val plain = meccah(null, lat, lon, method).board(date, tz)
+      assertEquals(plain.six().dropLast(1), named.six().dropLast(1), "$name $method $day: Fajr to Maghrib")
+      assertEquals(later, (named.isha - plain.isha).inWholeMinutes, "$name $method $day: Isha")
+    }
+  }
+
+  private fun meccah(
+    extension: String?,
+    lat: Double = 21.3891,
+    lon: Double = 39.8579,
+    method: HighLatitudeMethod = HighLatitudeMethod.None,
+    ishaMinutes: Double = 2.0,
+  ) = PrayerTimeCalculator {
+    latitude = lat
+    longitude = lon
+    methodParams = MethodParams(
+      fajrMethod = CalcMethod.Angle, fajrValue = 18.5,
+      asrMethod = CalcMethod.Angle, asrValue = 1,
+      maghribMethod = CalcMethod.Minutes, maghribValue = 0.0,
+      ishaMethod = CalcMethod.Minutes, ishaValue = 90.0,
+      extension = extension,
+    )
+    asrJuristic = 1
+    adjustHighLats = method
+    adjustments = PrayerAdjustments(fajr = 0.0, sunrise = 0.0, dhuhr = 0.0, asr = 0.0, maghrib = 2.0, isha = ishaMinutes)
+  }
+
   private fun moscow(method: HighLatitudeMethod, extension: String?) = calculator(55.7558, 37.6173, method, extension)
 
   private fun calculator(lat: Double, lon: Double, method: HighLatitudeMethod, extension: String?) = PrayerTimeCalculator {
@@ -126,6 +189,8 @@ class MethodExtensionTest {
 
   private companion object {
     const val DUMRF_SUMMER = "DUMRF_SUMMER"
+    const val MECCAH_RAMADAN = "MECCAH_RAMADAN"
+    val MAKKAH_TZ = TimeZone.of("UTC+03:00")
     val MOSCOW_TZ = TimeZone.of("UTC+03:00")
 
     // ru_isha_rule.py rule_isha_local, Moscow (55.7558, 37.6173, UTC+3), 2026 days with isha_angle above 15 (96 rows).

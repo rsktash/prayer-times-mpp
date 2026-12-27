@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "io.github.rsktash"
-version = "0.6.0"
+version = "0.7.0"
 
 // The Hijri sample's lines as a Kotlin source: tests in a browser or on an iOS simulator cannot open a file of this checkout.
 val hijriSampleSource by tasks.registering {
