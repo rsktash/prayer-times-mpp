@@ -89,18 +89,21 @@ class PrayerTimeCalculator(private val config: PrayerTimeConfig) {
     return isha + timeDiff(isha, fajr) / 3 * 2
   }
 
+  /** The reference place gives regular times only: the extension runs once, on this place's times. */
   private fun initHighLatCalc() {
     if (adjustHighLats == HighLatitudeMethod.NearestLatitude) {
       nearestLatitudeCalculator = PrayerTimeCalculator(config).also {
         it.latitude = 45.0
         it.longitude = longitude
         it.adjustHighLats = HighLatitudeMethod.None
+        it.params = params.copy(extension = null)
       }
     } else if (adjustHighLats == HighLatitudeMethod.MeccaTime) {
       nearestLatitudeCalculator = PrayerTimeCalculator(config).also {
         it.latitude = 21.3891
         it.longitude = 39.8579
         it.adjustHighLats = HighLatitudeMethod.None
+        it.params = params.copy(extension = null)
       }
     }
   }

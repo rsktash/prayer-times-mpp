@@ -46,6 +46,7 @@ internal class SunData(
 
 private val extensions: Map<String, MethodExtension> = mapOf(
   DumrfSummerIsha.NAME to DumrfSummerIsha,
+  MeccahRamadanIsha.NAME to MeccahRamadanIsha,
 )
 
 /** The extension a name selects: exact, case-sensitive match; null for no name or an unknown one. */

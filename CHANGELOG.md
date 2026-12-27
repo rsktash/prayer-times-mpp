@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- The extension `MECCAH_RAMADAN`: in Ramadan it sets Isha 30 minutes later than the method's regular Isha, so
+  the Umm al-Qura method's 90 minutes after Maghrib become 120. Ramadan is the library's own Umm al-Qura month,
+  counted by the civil day: from the evening of 1 Ramadan to the evening of its last day, 29 or 30. The method's
+  and the person's Isha minutes are added as on any other day. Every other time, and every other day, stays as
+  the regular pass made it. No place's times move unless its method names the extension.
+
+### Changed
+
+- The reference place that the high-latitude methods `NearestLatitude` and `MeccaTime` measure from is computed
+  without the method's extension, so an extension is applied once. No time made with `DUMRF_SUMMER` moves.
+
 ## 0.6.0
 
 ### Added
