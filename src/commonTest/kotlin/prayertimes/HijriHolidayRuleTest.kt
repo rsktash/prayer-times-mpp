@@ -82,4 +82,14 @@ class HijriHolidayRuleTest {
     // 12 Rabi' al-Awwal 1447
     assertEquals(HijriHoliday.Mawlid, holidayOf(2025, 9, 4))
   }
+
+  @Test
+  fun twentySixthOfRajabIsMirajAndNoOtherDayOfRajabIs() {
+    // Rajab 1448 is 10 December 2026 to 8 January 2027; its 26th is Monday 4 January.
+    val rajab = generateSequence(LocalDate(2026, 12, 10)) { it.plus(DatePeriod(days = 1)) }.take(30)
+    assertEquals(
+      listOf(LocalDate(2027, 1, 4)),
+      rajab.filter { holidayOf(it.year, it.month.ordinal + 1, it.day) == HijriHoliday.Miraj }.toList(),
+    )
+  }
 }

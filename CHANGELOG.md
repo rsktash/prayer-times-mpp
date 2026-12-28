@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+
+- The holy day `Miraj`, the night of the Mi'raj: 26 Rajab, the day whose evening begins 27 Rajab, as `Baraat` is
+  14 Sha'ban and `LaylatUlQadr` 26 Ramadan. Every caller sees it, on every platform; the web build answers
+  `"Miraj"` as the date's `holiday`. A `when` over `HijriHoliday` without an `else` needs the new entry. No other
+  holy day, Hijri date or prayer time changes.
+
 ## 0.7.0
 
 ### Added

@@ -29,6 +29,9 @@ internal fun getHoliday(month: Int, day: Int, dayOfWeek: Int, lastOfMonth: Boole
     dayOfWeek == 4 && (month == 7 && day < 7 || month == 6 && lastOfMonth) ->
       HijriHoliday.Raghaib
 
+    month == 7 && day == 26 ->
+      HijriHoliday.Miraj
+
     month == 8 && day == 14 ->
       HijriHoliday.Baraat
 

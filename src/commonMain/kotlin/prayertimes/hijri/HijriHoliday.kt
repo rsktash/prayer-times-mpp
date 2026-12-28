@@ -5,6 +5,7 @@ enum class HijriHoliday {
    Ashura,
    Mawlid,
    Raghaib,
+   Miraj,
    Baraat,
    Ramadan,
    LaylatUlQadr,

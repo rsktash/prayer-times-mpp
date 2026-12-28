@@ -27,7 +27,7 @@ dependencyResolutionManagement {
 }
 ```
 
-Then add `implementation("io.github.rsktash:prayer-times:0.7.0")`.
+Then add `implementation("io.github.rsktash:prayer-times:0.8.0")`.
 
 ### Consume the npm package (JS / Node / Bun)
 
