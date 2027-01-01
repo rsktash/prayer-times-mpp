@@ -9,6 +9,10 @@
   `"Miraj"` as the date's `holiday`. A `when` over `HijriHoliday` without an `else` needs the new entry. No other
   holy day, Hijri date or prayer time changes.
 
+### Changed
+
+- The published POMs give the source repository's `https` address; GitHub no longer serves the `git://` one.
+
 ## 0.7.0
 
 ### Added

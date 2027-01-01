@@ -125,7 +125,7 @@ mavenPublishing {
     }
     scm {
       url.set("https://github.com/rsktash/prayer-times-mpp")
-      connection.set("scm:git:git://github.com/rsktash/prayer-times-mpp.git")
+      connection.set("scm:git:https://github.com/rsktash/prayer-times-mpp.git")
       developerConnection.set("scm:git:ssh://git@github.com/rsktash/prayer-times-mpp.git")
     }
   }
