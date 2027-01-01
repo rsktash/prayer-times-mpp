@@ -76,12 +76,13 @@ jobs:
       - name: Build Kotlin/JS library
         run: ./gradlew jsBrowserProductionLibraryDistribution --no-daemon
 
+      # npm refuses a provenance publish whose package.json does not name this repository.
       - name: Scope npm package name + publish to npmjs.com with npm (OIDC)
         working-directory: build/dist/js/productionLibrary
         env:
           TAG: ${{ inputs.tag }} # empty on a tag push
         run: |
-          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.name='@rsktash/prayer-times'; p.publishConfig={access:'public'}; fs.writeFileSync('package.json', JSON.stringify(p,null,2));"
+          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.name='@rsktash/prayer-times'; p.publishConfig={access:'public'}; p.repository={type:'git',url:'git+https://github.com/rsktash/prayer-times-mpp.git'}; fs.writeFileSync('package.json', JSON.stringify(p,null,2));"
           if [ -n "$TAG" ]; then
             version="$(node -p "require('./package.json').version")"
             if [ "v$version" != "$TAG" ]; then
